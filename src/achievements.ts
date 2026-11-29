@@ -29,6 +29,7 @@ export function computeTrophies(data: PlayerData, listedGames: readonly GameId[]
     t("perfect", "✨", "Flawless", "Get a perfect run", results.some((r) => r.perfect)),
     t("three", "🎯", "Hat Trick", "Finish 3 games in one day", bestDay >= 3),
     t("sampler", "🧩", "Sampler Platter", "Try 8 different games", games.size >= 8),
+    t("allplayed", "🌟", "Completionist", "Play every game at least once", listedGames.length > 0 && listedGames.every((g) => games.has(g))),
     t("full", "🏆", "Arcade Cleared", "Finish every game in one day", bestDay >= listedGames.length),
     t("streak3", "🔥", "Warming Up", "3-day streak", streak >= 3),
     t("streak7", "🌋", "On Fire", "7-day streak", streak >= 7),

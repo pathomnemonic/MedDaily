@@ -27,6 +27,12 @@ describe("trophies", () => {
     const withLegacy = [...incomplete, r("2026-11-01", "bodymap"), r("2026-11-01", "triage")];
     expect(computeTrophies(base(withLegacy), LISTED_GAME_IDS).find((t) => t.id === "full")?.earned).toBe(false);
   });
+  it("awards Completionist for playing every listed game at least once, on any day", () => {
+    const some = LISTED_GAME_IDS.slice(0, -1).map((game, i) => r("2026-11-" + String(i + 1).padStart(2, "0"), game));
+    const trophy = (data: PlayerData) => computeTrophies(data, LISTED_GAME_IDS).find((t) => t.id === "allplayed")?.earned;
+    expect(trophy(base(some))).toBe(false);
+    expect(trophy(base([...some, r("2026-12-01", LISTED_GAME_IDS[LISTED_GAME_IDS.length - 1])]))).toBe(true);
+  });
   it("counts the longest streak across gaps", () => {
     const days = ["2026-11-01", "2026-11-02", "2026-11-03", "2026-11-10", "2026-11-11"].map((d) => r(d, "medle"));
     expect(longestStreak(base(days))).toBe(3);
