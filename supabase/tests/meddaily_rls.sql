@@ -1,6 +1,9 @@
 -- Behavioural checks for the meddaily schema. Run inside a transaction that is rolled back, e.g. in the SQL editor
 -- of a scratch branch, or locally against a database where the migration has been applied.
 -- Each check raises an exception on failure, so a clean run means everything passed.
+-- Stop on the first error: without this, psql continues past a failed assert, the closing rollback still
+-- succeeds, and the success line at the end prints anyway, so a failing run can look green (issue 152).
+\set ON_ERROR_STOP on
 begin;
 
 create or replace function pg_temp.as_user(uid uuid, anon boolean default false) returns void language plpgsql as $$
@@ -134,17 +137,104 @@ select pg_temp.as_user('00000000-0000-0000-0000-0000000000a2', false);
 select meddaily.submit_score('LIFE01', 6, 10, false);
 select pg_temp.assert(meddaily.get_room_state('LIFE01')->>'status' = 'finished', 'room finished when all active players are done');
 select pg_temp.as_user('00000000-0000-0000-0000-0000000000a3', false);
-select pg_temp.fails($$select meddaily.submit_score('LIFE01', 1, 10, false)$$, 'room_finished');
-select pg_temp.fails($$select meddaily.join_room('LIFE01', 'medle', 'party', 'general', current_date, 1, 'Late')$$, 'room_finished');
--- a quiet unfinished member rejoining (or heartbeating) must not reopen the room
-select pg_temp.fails($$select meddaily.join_room('LIFE01', 'medle', 'party', 'general', current_date, 1, 'Gone')$$, 'room_finished');
+-- round two (20261127000002): an existing member may come back to a finished
+-- room, heartbeat, and record a late score; the room stays finished
+select meddaily.join_room('LIFE01', 'medle', 'party', 'general', current_date, 1, 'Gone');
+select pg_temp.assert(meddaily.get_room_state('LIFE01')->>'status' = 'finished', 'a stale member rejoining does not reopen a finished room');
 select meddaily.touch_room('LIFE01');
-select pg_temp.assert(meddaily.get_room_state('LIFE01')->>'status' = 'finished', 'heartbeat from a quiet member does not reopen a finished room');
+select pg_temp.assert(meddaily.get_room_state('LIFE01')->>'status' = 'finished', 'heartbeat from a stale member does not reopen a finished room');
+select meddaily.submit_score('LIFE01', 1, 10, false);
+select pg_temp.assert((select score from meddaily.room_players where room_code = 'LIFE01' and user_id = '00000000-0000-0000-0000-0000000000a3') = 1, 'late score from a stale member is recorded');
+select pg_temp.assert((select finished from meddaily.room_players where room_code = 'LIFE01' and user_id = '00000000-0000-0000-0000-0000000000a3') = true, 'late score marks the stale member finished');
+select pg_temp.assert(meddaily.get_room_state('LIFE01')->>'status' = 'finished', 'room stays finished after a late score');
+reset role;
+select pg_temp.assert(meddaily.room_is_over('LIFE01') = true, 'room_is_over stays true after a late score');
+select pg_temp.assert((select status from meddaily.rooms where code = 'LIFE01') = 'finished', 'rooms.status stays finished after a late score');
+-- a brand new member is still refused, and the room stays finished
+select pg_temp.as_user('00000000-0000-0000-0000-0000000000a4', false);
+select pg_temp.fails($$select meddaily.join_room('LIFE01', 'medle', 'party', 'general', current_date, 1, 'Late')$$, 'room_finished');
 select pg_temp.as_user('00000000-0000-0000-0000-0000000000a2', false);
 select meddaily.join_room('LIFE01', 'medle', 'party', 'general', current_date, 1, 'Two');
 select pg_temp.assert(meddaily.get_room_state('LIFE01')->>'status' = 'finished', 'a finished member may rejoin to read results');
 reset role;
 delete from meddaily.rooms where code = 'LIFE01';
+
+-- 10. endless sprint scores (20261126000000): Splice Sprint has no score cap, so a
+-- score above the reported 240 target is accepted in a splice room only
+reset role;
+insert into meddaily.rooms (code, game_id, scope, specialty, day, seed, host_id) values ('SPLI01', 'splice', 'party', 'general', current_date, 1, '00000000-0000-0000-0000-0000000000a1');
+insert into meddaily.room_players (room_code, user_id, name, last_seen_at) values
+  ('SPLI01', '00000000-0000-0000-0000-0000000000a1', 'One', now()),
+  ('SPLI01', '00000000-0000-0000-0000-0000000000a2', 'Two', now());
+select pg_temp.as_user('00000000-0000-0000-0000-0000000000a1', false);
+select meddaily.submit_score('SPLI01', 300, 240, true);
+select pg_temp.assert((select score from meddaily.room_players where room_code = 'SPLI01' and user_id = '00000000-0000-0000-0000-0000000000a1') = 300, 'sprint score above the target is stored');
+select pg_temp.assert((select perfect from meddaily.room_players where room_code = 'SPLI01' and user_id = '00000000-0000-0000-0000-0000000000a1') = true, 'reaching the sprint target stores perfect');
+select pg_temp.as_user('00000000-0000-0000-0000-0000000000a2', false);
+select pg_temp.fails($$select meddaily.submit_score('SPLI01', 1000001, 240, false)$$, 'bad_score');
+reset role;
+delete from meddaily.rooms where code = 'SPLI01';
+
+-- 11. Pro plumbing (20261128000000): the trial is once per account and the
+-- ledger survives account deletion; archive writes need current Pro
+select pg_temp.as_user('00000000-0000-0000-0000-0000000000a4', true);
+select pg_temp.fails($$select meddaily.start_trial()$$, 'guest_cannot_start_trial');
+select pg_temp.as_user('00000000-0000-0000-0000-0000000000a4', false);
+select pg_temp.fails($$select meddaily.start_trial()$$, 'no_profile');
+select meddaily.ensure_profile('Pro');
+select meddaily.start_trial();
+select pg_temp.assert(meddaily.has_pro(), 'trial grants Pro');
+select pg_temp.assert((select status from meddaily.entitlements where user_id = '00000000-0000-0000-0000-0000000000a4') = 'trialing', 'trial row is trialing');
+select pg_temp.assert((select trial_ends_at > now() + interval '6 days' from meddaily.entitlements where user_id = '00000000-0000-0000-0000-0000000000a4'), 'trial runs seven days');
+select pg_temp.fails($$select meddaily.start_trial()$$, 'trial_already_used');
+insert into meddaily.results (user_id, day, game_id, scope, score, max_score, perfect, duration_seconds, archive)
+  values ('00000000-0000-0000-0000-0000000000a4', date '2026-11-20', 'medle', 'general', 10, 10, true, 60, true);
+reset role;
+update meddaily.entitlements set status = 'expired', trial_ends_at = now() - interval '1 day' where user_id = '00000000-0000-0000-0000-0000000000a4';
+select pg_temp.as_user('00000000-0000-0000-0000-0000000000a4', false);
+select pg_temp.assert(not meddaily.has_pro(), 'expired trial is not Pro');
+select pg_temp.fails($$insert into meddaily.results (user_id, day, game_id, scope, score, max_score, perfect, duration_seconds, archive) values ('00000000-0000-0000-0000-0000000000a4', date '2026-11-19', 'medle', 'general', 5, 10, false, 30, true)$$, 'row-level security');
+select meddaily.delete_my_account();
+reset role;
+select pg_temp.assert((select count(*) from meddaily.trial_ledger where user_id = '00000000-0000-0000-0000-0000000000a4') = 1, 'ledger survives account deletion');
+select pg_temp.as_user('00000000-0000-0000-0000-0000000000a4', false);
+select meddaily.ensure_profile('Pro again');
+select pg_temp.fails($$select meddaily.start_trial()$$, 'trial_already_used');
+reset role;
+
+-- 12. Trial availability (20261128010000): mirrors the start_trial gates
+-- without starting anything
+select pg_temp.as_user('00000000-0000-0000-0000-0000000000a4', false);
+select pg_temp.assert(not meddaily.trial_available(), 'trial no longer available after use');
+select pg_temp.as_user('00000000-0000-0000-0000-0000000000a3', true);
+select pg_temp.assert(not meddaily.trial_available(), 'trial unavailable to guests');
+select pg_temp.as_user('00000000-0000-0000-0000-0000000000a3', false);
+select meddaily.ensure_profile('Third');
+select pg_temp.assert(meddaily.trial_available(), 'trial available to a fresh account');
+select meddaily.start_trial();
+select pg_temp.assert(not meddaily.trial_available(), 'trial unavailable while trialing');
+reset role;
+
+-- 13. Pro grants (20261128020000): the summary is rebuilt from per source
+-- grants, and a store purchase belongs to one account only
+select pg_temp.as_user('00000000-0000-0000-0000-0000000000a2', false);
+select meddaily.ensure_profile('Second');
+reset role;
+select meddaily.grant_pro('00000000-0000-0000-0000-0000000000a2', 'pro_monthly', 'apple', 'active', now() + interval '30 days');
+select pg_temp.as_user('00000000-0000-0000-0000-0000000000a2', false);
+select pg_temp.assert(meddaily.has_pro(), 'apple grant gives Pro');
+reset role;
+select meddaily.grant_pro('00000000-0000-0000-0000-0000000000a2', 'pro_yearly', 'stripe', 'active', now() + interval '365 days');
+select meddaily.grant_pro('00000000-0000-0000-0000-0000000000a2', 'pro_monthly', 'google', 'active', now() + interval '10 days');
+select pg_temp.assert((select source from meddaily.entitlements where user_id = '00000000-0000-0000-0000-0000000000a2') = 'stripe', 'longest grant wins the summary');
+select meddaily.revoke_pro_source('00000000-0000-0000-0000-0000000000a2', 'stripe');
+select pg_temp.assert((select source from meddaily.entitlements where user_id = '00000000-0000-0000-0000-0000000000a2') = 'apple', 'revoking one source reveals the grant underneath');
+select meddaily.revoke_pro_source('00000000-0000-0000-0000-0000000000a2', 'apple');
+select meddaily.revoke_pro_source('00000000-0000-0000-0000-0000000000a2', 'google');
+select pg_temp.assert(not exists (select 1 from meddaily.entitlements where user_id = '00000000-0000-0000-0000-0000000000a2'), 'summary removed when no grants remain');
+select pg_temp.assert(meddaily.claim_store_purchase('ios', 'suite-key', '00000000-0000-0000-0000-0000000000a2', 'roundsy_pro_yearly', now() + interval '365 days', false) = 'ok', 'first store claim ok');
+select pg_temp.assert(meddaily.claim_store_purchase('ios', 'suite-key', '00000000-0000-0000-0000-0000000000a4', 'roundsy_pro_yearly', now() + interval '365 days', false) = 'other_account', 'another account cannot claim the same purchase');
+reset role;
 
 rollback;
 select 'meddaily_rls: all checks passed' as result;

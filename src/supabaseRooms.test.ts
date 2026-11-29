@@ -74,6 +74,7 @@ describe("Supabase rooms adapter", () => {
     const rooms = makeSupabaseRooms({ configured: true, getClient: async () => f.client });
     await expect(rooms.join("ABC123", { gameId: "hive", scope: "party", specialty: "general", date: "2026-11-23", seed: 7, name: "A" })).rejects.toThrow(/different game, date, or study track/);
     expect(friendlyRoomError({ message: "room_full" }).message).toMatch(/full/);
+    expect(friendlyRoomError({ message: "bad_score" }).message).toMatch(/could not accept that score/);
     expect(friendlyRoomError({ message: "already_submitted" })).toBeInstanceOf(RoomError);
   });
   it("submits rounded scores and leaves through the functions", async () => {
@@ -129,6 +130,21 @@ describe("Supabase rooms adapter", () => {
     expect(beats).toBeGreaterThan(0);
     await new Promise((r) => setTimeout(r, 60));
     expect(f.calls.filter((c) => c.fn === "touch_room").length).toBe(beats);
+  });
+
+  it("starts no polling or heartbeat when unsubscribed during the first fetch", async () => {
+    vi.useFakeTimers();
+    let release: ((v: { data: unknown }) => void) | null = null;
+    const f = fakeClient({ rpc: (fn) => (fn === "get_room_state" ? new Promise((res) => { release = res as (v: { data: unknown }) => void; }) as unknown as { data: unknown } : { data: state }) });
+    const rooms = makeSupabaseRooms({ configured: true, getClient: async () => f.client, debounceMs: 50, refreshMs: 1000, heartbeatMs: 100 });
+    const stop = rooms.watch("ABC123", () => undefined);
+    await vi.advanceTimersByTimeAsync(0); // setup reaches the pending first fetch
+    stop(); // unsubscribe while it is still in flight
+    release!({ data: state });
+    await vi.advanceTimersByTimeAsync(5000);
+    expect(f.calls.filter((c) => c.fn === "get_room_state")).toHaveLength(1); // the first fetch only, no polling
+    expect(f.calls.filter((c) => c.fn === "touch_room")).toHaveLength(0); // and no heartbeat
+    vi.useRealTimers();
   });
 
   it("explains a room that is already over", () => {

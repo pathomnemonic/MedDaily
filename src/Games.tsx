@@ -2,7 +2,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import type { ReactNode } from "react";
 import { connectionPuzzles, diagnosisCases, labPrompts, medleWords, pairsBank } from "./data";
 import { glyphPatterns, higherLowerPairs, scrambleWordsExtended as scrambleWords, spellingHivePuzzles, wordLadders } from "./dataExtra";
-import { hardModeViolation, hashSeed, nonogramRuns, normalize, permutedIndex, scoreWord, seeded, shuffle, type GameId } from "./lib";
+import { hardModeViolation, hashSeed, nonogramRuns, normalize, permutedIndex, pluralize, pointsText, ptsText, scoreWord, seeded, shuffle, type GameId } from "./lib";
 import { triviaCategories, triviaQuestions, type TriviaCategory, type TriviaCategoryId } from "./dataArcade";
 import { bodyTapPoints, labRange, labScore, labStreakBonus, associationPairPoints, associationTimeBonus, deepDiveAnswerAward, generateMedicalLadder, letterWordPoints, transformNonogram, makeLetterGrid, matchAnswer, rumbleNextTurn, traceGridWord, triviaRumbleResult } from "./arcadeLogic";
 import { deepDivePromptsExpanded as deepDivePrompts } from "./dataDeepDiveExtra";
@@ -298,12 +298,14 @@ interface RumblePlayer {
   crowns: TriviaCategoryId[];
   progress: Record<TriviaCategoryId, number>;
   correct: number;
+  attempts: number;
 }
 const newRumblePlayer = (name: string): RumblePlayer => ({
   name,
   crowns: [],
   progress: Object.fromEntries(triviaCategories.map((category) => [category.id, 0])) as Record<TriviaCategoryId, number>,
-  correct: 0
+  correct: 0,
+  attempts: 0
 });
 
 const RUMBLE_SECONDS = 20;
@@ -382,10 +384,11 @@ function TriviaRumble({ seed, onDone, onExit }: Props & { onExit?: () => void })
     const correct = index === question.answer;
     reward(correct, null, correct ? "+1" : undefined);
     const nextPlayers = players.map((player, playerIndex) => {
-      if (playerIndex !== turn || !correct) return player;
+      if (playerIndex !== turn) return player;
+      if (!correct) return { ...player, attempts: player.attempts + 1 };
       const progress = { ...player.progress, [category.id]: Math.min(3, player.progress[category.id] + 1) };
       const crowns = progress[category.id] >= 3 && !player.crowns.includes(category.id) ? [...player.crowns, category.id] : player.crowns;
-      return { ...player, progress, crowns, correct: player.correct + 1 };
+      return { ...player, progress, crowns, correct: player.correct + 1, attempts: player.attempts + 1 };
     });
     setPlayers(nextPlayers);
     if (nextPlayers[turn].crowns.length > players[turn].crowns.length) window.setTimeout(() => sfx("badge"), 350);
@@ -395,7 +398,7 @@ function TriviaRumble({ seed, onDone, onExit }: Props & { onExit?: () => void })
   };
 
   const finish = () => {
-    const result = triviaRumbleResult(players.map((player) => player.correct), mode, limit);
+    const result = triviaRumbleResult(players.map((player) => player.correct), players.map((player) => player.attempts));
     setStage("done");
     if (!done.current) {
       done.current = true;
@@ -540,7 +543,7 @@ function LetterGridGame({ seed, onDone, onExit }: Props & { onExit?: () => void 
     setFound(next);
     setFoundPaths((current) => [...current, path]);
     setPath([]);
-    setNote("+" + letterWordPoints(word) + " points · " + word);
+    setNote("+" + pointsText(letterWordPoints(word)) + " · " + word);
     if (next.length === board.words.length) finish(next);
   };
 
@@ -579,7 +582,7 @@ function LetterGridGame({ seed, onDone, onExit }: Props & { onExit?: () => void 
   const ui = <div className="ll" role="dialog" aria-label="Letter Lab">
     <header className="ll-top">
       {onExit && <button className="ll-icon" onClick={onExit} aria-label="Leave Letter Lab">✕</button>}
-      <div className="ll-score"><b>{score}</b><small>pts · {found.length}/{board.words.length} words</small></div>
+      <div className="ll-score"><b>{score}</b><small>{pluralize(score, "pt", "pts")} · {found.length}/{board.words.length} words</small></div>
       <div className={"ll-clock" + (seconds <= 10 ? " urgent" : "")}><i style={{ height: (seconds / 75 * 100) + "%" }} /><b>{mm}:{ss}</b></div>
     </header>
     <div className="ll-slip"><span>{currentWord || (started ? "…" : "READY?")}</span><small>{started ? note : "Shake the tray to begin. The clock starts when the cubes land."}</small></div>
@@ -973,6 +976,9 @@ function MemoryMatch({ seed, onDone, onExit, specialty = "general" }: Props & { 
         const finalScore = nextScore + associationTimeBonus(seconds);
         done.current = true;
         setEnded(true);
+        // The finale renders the score state, so fold the time bonus into it: the player
+        // must see the same final score that onDone records (they differed by up to 150).
+        setScore(finalScore);
         setNote("All twelve pairs found. Time bonus: " + associationTimeBonus(seconds) + " points.");
         onDone(finalScore, 1800, mismatches === 0);
       }
@@ -1239,7 +1245,7 @@ function CellSketch({ seed, onDone, onExit, practice = false }: Props & { practi
     } else setIndex((i) => i + 1);
   };
   const view = <div className="game-layout">
-    <div className="eyebrow ladder-mode-label">{practice ? "GENERATED FREE-PLAY SET" : generated ? "GENERATED DAILY SET" : "CURATED DAILY SET"} · {total + live} pts</div>
+    <div className="eyebrow ladder-mode-label">{practice ? "GENERATED FREE-PLAY SET" : generated ? "GENERATED DAILY SET" : "CURATED DAILY SET"} · {ptsText(total + live)}</div>
     {!finished ? <SketchBoard key={index} item={items[index]} index={index} total={items.length} seed={seed + index * 7} onFinished={advance} onScored={setLive} />
       : <Finish title="Gallery complete" detail={results.map((r) => r.name + (r.solved ? " (" + r.secs + "s)" : " (revealed)")).join(" · ")} score={total + " / " + items.length * 100} />}
   </div>;
@@ -1390,7 +1396,7 @@ function SpellingHive({ seed, onDone, onExit }: Props & { onExit?: () => void })
     reward(true, null, word === puzzle.pangram ? "PANGRAM!" : "+" + points(word));
     setFound(next);
     setEntry("");
-    setNote(word === puzzle.pangram ? "Pangram! You used all seven letters." : "+" + points(word) + " points. Keep exploring.");
+    setNote(word === puzzle.pangram ? "Pangram! You used all seven letters." : "+" + pointsText(points(word)) + ". Keep exploring.");
     if (next.length === puzzle.words.length) {
       setEnded(true);
       onDone(maximum, maximum, true);
@@ -1403,7 +1409,7 @@ function SpellingHive({ seed, onDone, onExit }: Props & { onExit?: () => void })
   };
   const view = <div className="game-layout">
     <div className="game-instructions"><span className="instruction-dot mint" /> Find as many words as you can using the seven hive letters. Words need at least four letters and must include the center letter. Use all seven for a pangram bonus.</div>
-    <div className="hive-header"><span className="eyebrow">TODAY'S HIVE</span><strong>{puzzle.title}</strong><small>{found.length} / {puzzle.words.length} words found · {score} points</small></div>
+    <div className="hive-header"><span className="eyebrow">TODAY'S HIVE</span><strong>{puzzle.title}</strong><small>{found.length} / {puzzle.words.length} words found · {pointsText(score)}</small></div>
     {(() => {
       const ratio = score / Math.max(1, maximum);
       const ranks = [["Premed", 0], ["Student", 0.1], ["Intern", 0.25], ["Resident", 0.4], ["Fellow", 0.6], ["Attending", 0.8]] as const;
@@ -1447,6 +1453,7 @@ function MimeTime({ seed, onDone }: Props) {
   const [stage, setStage] = useState<MimeStage>("setup");
   const [turn, setTurn] = useState(0);
   const [scores, setScores] = useState<number[]>([]);
+  const [faced, setFaced] = useState<number[]>([]);
   const [cardIndex, setCardIndex] = useState(0);
   const [seconds, setSeconds] = useState(MIME_SECONDS);
   const [gotThisTurn, setGotThisTurn] = useState(0);
@@ -1461,7 +1468,7 @@ function MimeTime({ seed, onDone }: Props) {
   const player = turn % count;
   const card = deck[cardIndex % deck.length];
 
-  const begin = () => { setScores(Array(count).fill(0)); setTurn(0); setCardIndex(0); setStage("ready"); done.current = false; };
+  const begin = () => { setScores(Array(count).fill(0)); setFaced(Array(count).fill(0)); setTurn(0); setCardIndex(0); setStage("ready"); done.current = false; };
   const startTurn = async () => {
     if (tilt) setTiltOk(await requestTiltAccess()); else setTiltOk(false);
     tiltState.current = { armed: false };
@@ -1475,6 +1482,7 @@ function MimeTime({ seed, onDone }: Props) {
   useEffect(() => { if (stage === "play" && seconds > 0 && seconds <= 5) sfx("tick"); if (stage === "play" && seconds === 0) { sfx("whoosh"); endTurn(); } /* eslint-disable-next-line react-hooks/exhaustive-deps */ }, [seconds, stage]);
   const endTurn = () => {
     setScores((all) => all.map((v, i) => i === player ? v + gotThisTurn : v));
+    setFaced((all) => all.map((v, i) => i === player ? v + gotThisTurn + skipsThisTurn : v));
     setStage("between");
   };
   const got = () => { blink("got"); reward(true, null, "+1"); setGotThisTurn((v) => v + 1); setCardIndex((v) => v + 1); };
@@ -1497,10 +1505,15 @@ function MimeTime({ seed, onDone }: Props) {
       setStage("done");
       if (!done.current) {
         done.current = true;
-        const ranked = names.slice(0, count).map((name, i) => ({ name: name.trim() || "Player " + (i + 1), score: scores[i] })).sort((a, b) => b.score - a.score);
+        const ranked = names.slice(0, count).map((name, i) => ({ name: name.trim() || "Player " + (i + 1), score: scores[i], faced: faced[i] ?? 0 })).sort((a, b) => b.score - a.score);
         const top = ranked[0].score;
+        // The honest maximum is the number of cards the winner was actually shown across
+        // their rounds: every card they faced was one they could have scored. The old
+        // Math.max(12, top) collapsed the maximum onto the score itself, so any win of
+        // 12 or more recorded as 100 percent with 3 stars and full XP.
+        const maxScore = Math.max(1, ranked[0].faced);
         const medals = ["🥇", "🥈", "🥉"];
-        onDone(top, Math.max(12, top), false, "Mime Time · " + count + (count === 1 ? " player" : " players") + "\n" + ranked.map((r, i) => (medals[i] ?? "▫️") + " " + r.name + " " + r.score).join("\n"));
+        onDone(top, maxScore, top > 0 && top === maxScore, "Mime Time · " + count + (count === 1 ? " player" : " players") + "\n" + ranked.map((r, i) => (medals[i] ?? "▫️") + " " + r.name + " " + r.score).join("\n"));
       }
       return;
     }
@@ -1601,7 +1614,7 @@ function RiddleLab({ seed, onDone, onExit }: Props & { onExit?: () => void }) {
     <header className="rd-top">
       {onExit && <button className="rd-icon" onClick={onExit} aria-label="Leave Riddle Lab">✕</button>}
       <div className="rd-case"><small>CASE</small><b>{Math.min(round + 1, picks.length)}<i>/{picks.length}</i></b></div>
-      <div className="rd-pips" aria-label={points(shown) + " points available"}>{[4, 3, 2, 1].map((n) => <i key={n} className={solved === null && points(shown) >= n ? "on" : ""}>{n}</i>)}</div>
+      <div className="rd-pips" aria-label={pointsText(points(shown)) + " available"}>{[4, 3, 2, 1].map((n) => <i key={n} className={solved === null && points(shown) >= n ? "on" : ""}>{n}</i>)}</div>
       <div className="rd-total"><b>{total}</b><small>PTS</small></div>
     </header>
     <div className={"rd-evidence" + (solved !== null ? (solved === "__missed" ? " missed" : " solved") : "")} key={"e" + round}>
