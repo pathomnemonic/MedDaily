@@ -9,7 +9,7 @@
     "preview": "vite preview",
     "test": "vitest run",
     "native:sync": "npm run build && cap sync",
-    "native:icons": "capacitor-assets generate --ios --android --iconBackgroundColor '#1b0f45' --splashBackgroundColor '#100b2e' && node scripts/restore-web-assets.mjs",
+    "native:icons": "capacitor-assets generate --ios --android --iconBackgroundColor '#d9432c' --splashBackgroundColor '#100b2e' && node scripts/restore-web-assets.mjs",
     "native:android": "npm run native:sync && cap open android",
     "native:ios": "npm run native:sync && cap open ios"
   },
@@ -27,6 +27,7 @@
     "@fontsource/special-elite": "^5.3.0",
     "@sentry/browser": "^11.17.0",
     "@supabase/supabase-js": "^2.119.2",
+    "capacitor-plugin-cdv-purchase": "^13.18.0",
     "firebase": "^13.4.0",
     "posthog-js": "^1.454.2",
     "react": "^19.3.1",
