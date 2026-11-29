@@ -218,7 +218,7 @@ describe("expanded content integrity", () => {
       }
     }
     expect(deductionCases.length).toBeGreaterThanOrEqual(15);
-    expect(labPrompts).toHaveLength(365);
+    expect(labPrompts).toHaveLength(363);
     expect(pairsBank.length).toBeGreaterThanOrEqual(365);
     expect(microbePacks.length).toBeGreaterThanOrEqual(68);
     expect(triageCases.length).toBeGreaterThanOrEqual(42);

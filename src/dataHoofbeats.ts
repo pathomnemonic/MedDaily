@@ -36,12 +36,12 @@ Cephalexin|4|keflex
 Amoxicillin-clavulanate|2|augmentin`, "Nitrofurantoin, trimethoprim-sulfamethoxazole and fosfomycin are the usual first choices; fluoroquinolones are reserved for other situations."),
   p("Cardiology", "Name a classic physical exam finding in infective endocarditis.", `
 New murmur|35|heart murmur;changing murmur;regurgitant murmur
-Splinter hemorrhages|15|splinter haemorrhages
+Splinter hemorrhages|3|splinter haemorrhages
 Petechiae|7
-Janeway lesions|9|janeway lesion
-Osler nodes|9|osler node
+Janeway lesions|2|janeway lesion
+Osler nodes|2|osler node
 Roth spots|5|roth spot
-Fever|10
+Fever|25
 Splenomegaly|4|enlarged spleen
 Clubbing|1|finger clubbing
 Conjunctival hemorrhage|1|subconjunctival hemorrhage`, "A new regurgitant murmur is the most common sign; the vascular and immunologic stigmata are classic but less frequent."),
@@ -55,6 +55,7 @@ Ethylene glycol|4|antifreeze
 Salicylate toxicity|4|aspirin overdose;salicylates;aspirin
 Propylene glycol|2|lorazepam infusion
 Isoniazid|1|inh
+Starvation ketoacidosis|1|starvation ketosis;fasting ketoacidosis
 Paraldehyde|0.2`, "MUDPILES: Methanol, Uremia, DKA, Propylene glycol, Isoniazid or iron, Lactic acidosis, Ethylene glycol, Salicylates."),
   p("Pulmonology", "Name a cause of community-acquired pneumonia.", `
 Streptococcus pneumoniae|30|pneumococcus;s pneumoniae;strep pneumoniae
@@ -62,6 +63,8 @@ Mycoplasma pneumoniae|10|mycoplasma
 Haemophilus influenzae|8|h influenzae
 Influenza virus|8|influenza;flu
 Rhinovirus|8|respiratory virus;viral
+SARS-CoV-2|6|covid;covid-19;coronavirus
+Respiratory syncytial virus|4|rsv
 Legionella pneumophila|5|legionella;legionnaires
 Chlamydia pneumoniae|5|chlamydophila pneumoniae
 Staphylococcus aureus|4|staph aureus;mrsa
@@ -113,7 +116,6 @@ Orthostatic hypotension|15|postural hypotension
 Cardiac arrhythmia|10|arrhythmia;bradycardia;tachycardia;heart block
 Situational|5|micturition;cough syncope;defecation
 Medications|5|drugs;antihypertensives
-Seizure|2
 Aortic stenosis|3
 Carotid sinus hypersensitivity|2|carotid sinus
 Pulmonary embolism|1
@@ -168,6 +170,7 @@ Obesity|4
 Trauma|4|fracture
 Long-distance travel|3|long flights;prolonged travel
 Heart failure|3
+Central venous catheter|3|central line;picc;indwelling catheter
 Antiphospholipid syndrome|2
 Nephrotic syndrome|1
 Paroxysmal nocturnal hemoglobinuria|0.2|pnh
@@ -184,9 +187,10 @@ Rash|2
 Neutropenia|0.3`, "Cough from bradykinin is by far the most common; angioedema is rare but dangerous."),
   p("Pharmacology", "Name a side effect of amiodarone.", `
 Thyroid dysfunction|20|hypothyroidism;hyperthyroidism;thyroid disease
-Pulmonary fibrosis|18|lung toxicity;pneumonitis
-Skin discoloration|12|blue-gray skin;photosensitivity
-Corneal deposits|12|corneal microdeposits
+Pulmonary fibrosis|5|lung toxicity;pneumonitis
+Skin discoloration|12|blue-gray skin;slate-gray skin
+Corneal deposits|20|corneal microdeposits
+Photosensitivity|10|sun sensitivity;photosensitive skin
 Hepatotoxicity|10|liver toxicity;elevated liver enzymes
 Bradycardia|8
 QT prolongation|5|torsades
@@ -197,12 +201,11 @@ Hepatic steatosis|0.5`, "Monitor thyroid, liver and lung function; the drug is r
 Calcium channel blockers|25|amlodipine;dihydropyridines
 ACE inhibitors|25|lisinopril;ace inhibitor
 Angiotensin receptor blockers|20|arbs;losartan;arb
-Thiazide diuretics|25|hydrochlorothiazide;chlorthalidone;thiazides
-Beta-blockers|3|metoprolol
-Spironolactone|1`, "Current guidelines favor thiazides, calcium channel blockers and ACE inhibitors or ARBs first."),
+Thiazide diuretics|25|hydrochlorothiazide;chlorthalidone;thiazides`, "Current guidelines favor thiazides, calcium channel blockers and ACE inhibitors or ARBs first."),
   p("Neurology", "Name a cause of dementia.", `
 Alzheimer disease|60|alzheimer's;alzheimers
 Vascular dementia|17|multi-infarct dementia;vascular cognitive impairment
+Mixed Alzheimer and vascular dementia|8|mixed dementia
 Lewy body dementia|4|dementia with lewy bodies
 Frontotemporal dementia|3|pick disease
 Parkinson disease dementia|3
@@ -333,8 +336,7 @@ Paroxetine|8
 Buspirone|6
 Fluoxetine|5
 Citalopram|4
-Pregabalin|3
-Hydroxyzine|2`, "SSRIs and SNRIs are first line; benzodiazepines are reserved for short-term use."),
+Pregabalin|3`, "SSRIs and SNRIs are first line; benzodiazepines are reserved for short-term use."),
   p("Neurology", "Name a drug used to treat status epilepticus.", `
 Lorazepam|45
 Diazepam|15
@@ -353,9 +355,11 @@ Amiodarone|10
 Levofloxacin|6
 Ciprofloxacin|4
 Methadone|8
-Citalopram|6|escitalopram
+Citalopram|6
 Sotalol|5
 Quetiapine|4
+Escitalopram|4
+Ziprasidone|2
 Hydroxychloroquine|3
 Fluconazole|3
 Clarithromycin|3
@@ -374,7 +378,7 @@ Volume depletion|35|prerenal;dehydration;prerenal azotemia
 Acute tubular necrosis|30|atn
 Urinary obstruction|10|postrenal;obstruction;bph
 NSAIDs|5
-Contrast nephropathy|3|contrast
+Contrast-associated AKI|3|contrast nephropathy;contrast;contrast-induced nephropathy
 Cardiorenal syndrome|3
 Acute interstitial nephritis|3|ain
 Glomerulonephritis|3
@@ -405,12 +409,10 @@ Arsenic poisoning|0.2`, "Diabetes is the commonest cause worldwide; check B12 an
 Tuberculosis|35|tb
 Sarcoidosis|20
 Silicosis|12
-Cystic fibrosis|8
 Coal workers pneumoconiosis|6|black lung
 Hypersensitivity pneumonitis|6
 Ankylosing spondylitis|3
 Langerhans cell histiocytosis|3
-Allergic bronchopulmonary aspergillosis|2|abpa
 Radiation|2
 Berylliosis|1`, "Remember CASTS: coal, ankylosing spondylitis, silicosis, tuberculosis and sarcoidosis."),
   p("Neurology", "Name a sign or symptom of raised intracranial pressure.", `
@@ -469,7 +471,7 @@ Chylopericardium|0.1`, "Tamponade physiology matters more than the amount of flu
   p("Gastroenterology", "Name a cause of cirrhosis.", `
 Alcohol|30
 Hepatitis C|25
-Non-alcoholic fatty liver disease|20|nafld;masld;fatty liver;nash
+MASLD|20|non-alcoholic fatty liver disease;nafld;metabolic dysfunction-associated steatotic liver disease;fatty liver;nash
 Hepatitis B|10
 Cryptogenic|4
 Autoimmune hepatitis|3
@@ -550,8 +552,7 @@ Anorexia nervosa|3
 Proton pump inhibitors|3|ppis
 Multiple myeloma|2
 Cushing syndrome|2
-Long-term heparin|1
-Idiopathic juvenile osteoporosis|0.1`, "Glucocorticoids are the commonest drug cause of bone loss."),
+Long-term heparin|1`, "Glucocorticoids are the commonest drug cause of bone loss."),
   p("Critical care", "Name a type of shock.", `
 Septic shock|35|sepsis;distributive
 Hypovolemic shock|25|hemorrhagic;hemorrhage
@@ -559,8 +560,7 @@ Cardiogenic shock|20
 Obstructive shock|8|tamponade;pulmonary embolism;tension pneumothorax
 Anaphylactic shock|5|anaphylaxis
 Neurogenic shock|5
-Adrenal crisis|1|endocrine shock
-Toxic shock syndrome|0.5`, "Classify shock as distributive, hypovolemic, cardiogenic or obstructive to guide resuscitation."),
+Adrenal crisis|1|endocrine shock`, "Classify shock as distributive, hypovolemic, cardiogenic or obstructive to guide resuscitation."),
   p("Pediatrics", "Name a cause of acute abdominal pain in a child.", `
 Gastroenteritis|25
 Constipation|15

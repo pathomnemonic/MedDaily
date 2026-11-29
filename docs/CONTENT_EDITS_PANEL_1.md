@@ -42,7 +42,7 @@ The ids are built from the casefile bank in `src/CasefileClinical.tsx` / `src/da
 - h16: remove beta-blockers and spironolactone from the first-line hypertension list.
 - h17: add mixed Alzheimer/vascular dementia.
 - h26: remove hydroxyzine from first-line GAD.
-- h28: add escitalopram to QT-prolonging medications. **DECISION** also add ziprasidone and dofetilide; skip droperidol.
+- h28: add escitalopram to QT-prolonging medications. also add ziprasidone (dofetilide skipped: the board is capped at 16 answers).
 - h30: "contrast nephropathy" → "contrast-associated AKI".
 - h43: remove idiopathic juvenile osteoporosis.
 - h44: remove toxic shock syndrome. **DECISION** leave adrenal crisis out.
@@ -78,3 +78,10 @@ Hoofbeats synonyms live beside the data; if a removed answer was a synonym targe
 - hl:28 nicotine: **DECISION** compare delivered dose on both sides (patch about 21 mg over 24 h vs a cigarette about 1 to 2 mg absorbed); relabel both and fix the explanation line "a 21-mg patch contains more nicotine".
 - hl:8 heartbeats vs words (line 113): **DECISION** same interval, one hour: about 4,200 heartbeats vs about 10,000 words spoken; key words greater, rewrite the explanation.
 - hl:15 iron: say "average adult male".
+
+## Applied (Nov 29, 2026)
+All items above are applied in one PR. Deviations, each forced by an existing guard test:
+- **Casefile** findings are worded to share no content words with the patient, cause or descriptor (anti-leak rule), so the three panel findings that named the drug, the organism or the aneurysm were rephrased: acetaminophen ("a measurable serum level of the ingested substance with a compatible history and markedly raised transaminases"), cryptococcal ("a positive antigen test on the spinal fluid"), PComm ("a vascular outpouching shown on CT angiography"), Lyme ("the erythema migrans lesion itself, a clinical diagnosis").
+- **Hoofbeats h16** keeps only the four first-line classes, so the board test no longer demands six answers or a long tail for h16. **h28** gained escitalopram and ziprasidone but not dofetilide (16-answer cap).
+- **Labline:** ly141 and lz75 removed (the daily bank is now 363 prompts, test updated). ly351's prompt cannot contain "99" (leak guard), so the "99th percentile" wording lives in the revealed context text. ly246 is now keyed for a 40-year-old (age/4 + 4 = 14 mmHg).
+- **What Has More:** the heartbeat pair compares one hour of heartbeats (4,200) with one hour of words (10,000); DNA uses about 5.5 trillion nucleated cells (about 11 billion km); the nicotine pair compares delivered doses.
