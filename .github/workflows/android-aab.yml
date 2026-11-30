@@ -25,7 +25,7 @@ jobs:
         run: npm install
       - name: Build the web app
         env:
-          VITE_SUPABASE_URL: https://reflaqmcwynrxclunkck.supabase.co
+          VITE_SUPABASE_URL: https://replaqmcwynrxclunkck.supabase.co
           VITE_SUPABASE_ANON_KEY: sb_publishable_3k9K-AWsR3mARofiKqx0Ig_4TwvvbU-
           VITE_GOOGLE_CLIENT_ID: 1022861284229-vvd30j3amllep5kgtn9od80qoe2pr3pp.apps.googleusercontent.com
           VITE_ROOMS_PROVIDER: supabase
