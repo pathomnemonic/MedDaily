@@ -16,6 +16,8 @@ function fake(user: unknown, handlers: Record<string, (args?: unknown) => { data
     auth: {
       getSession: async () => ({ data: { session: user ? { user } : null } }),
       signInWithOAuth: vi.fn(async () => ({ error: null })), signInWithOtp: vi.fn(async () => ({ error: null })), verifyOtp: vi.fn(async () => ({ error: null })),
+      signInWithPassword: vi.fn(async () => ({ data: {}, error: null })),
+      signUp: vi.fn(async () => ({ data: { user: { id: "u2", identities: [{ provider: "email" }] }, session: null }, error: null })),
       signOut: vi.fn(async () => ({ error: null })),
       onAuthStateChange: vi.fn(() => ({ data: { subscription: { unsubscribe: vi.fn() } } }))
     },
@@ -104,5 +106,34 @@ describe("accounts", () => {
     expect(friendlyAccountError({ message: "Token has expired or is invalid" }).message).toMatch(/code didn't work/);
     expect(friendlyAccountError({ message: "cancel_subscription_first" }).message).toMatch(/Cancel your active subscription/);
     expect(friendlyAccountError({ message: "Failed to fetch" }).message).toMatch(/No connection/);
+    expect(friendlyAccountError({ message: "Invalid login credentials" }).message).toMatch(/didn't match/);
+    expect(friendlyAccountError({ message: "User already registered" }).message).toMatch(/already has an account/);
+    expect(friendlyAccountError({ message: "Email not confirmed" }).message).toMatch(/Confirm your email first/);
+  });
+});
+
+describe("email and password sign-in", () => {
+  it("signs in with the cleaned email and the password as typed", async () => {
+    const f = fake(null);
+    const a = makeAccounts(async () => f.client, () => "https://x/");
+    await a.signInWithPassword("  Ann@Example.com ", "s3cret pass");
+    expect(f.client.auth.signInWithPassword).toHaveBeenCalledWith({ email: "ann@example.com", password: "s3cret pass" });
+    await expect(a.signInWithPassword("nope", "s3cret")).rejects.toBeInstanceOf(AccountError);
+    await expect(a.signInWithPassword("ann@example.com", "")).rejects.toThrow(/Enter your password/);
+  });
+  it("creates the account with the app redirect and reports that confirmation is still needed", async () => {
+    const f = fake(null);
+    const a = makeAccounts(async () => f.client, () => "https://pathomnemonic.github.io/MedDaily/");
+    expect(await a.signUpWithPassword("Ann@Example.com", "s3cret")).toEqual({ needsConfirmation: true });
+    expect(f.client.auth.signUp).toHaveBeenCalledWith({ email: "ann@example.com", password: "s3cret", options: { emailRedirectTo: "https://pathomnemonic.github.io/MedDaily/" } });
+    await expect(a.signUpWithPassword("ann@example.com", "short")).rejects.toThrow(/at least 6 characters/);
+  });
+  it("reports no confirmation needed when sign-up returns a session, and an existing account when the user has no identities", async () => {
+    const live = fake(null);
+    (live.client.auth.signUp as ReturnType<typeof vi.fn>).mockResolvedValue({ data: { user: { id: "u2", identities: [{ provider: "email" }] }, session: { access_token: "t" } }, error: null });
+    expect(await makeAccounts(async () => live.client, () => "").signUpWithPassword("ann@example.com", "s3cret")).toEqual({ needsConfirmation: false });
+    const dupe = fake(null);
+    (dupe.client.auth.signUp as ReturnType<typeof vi.fn>).mockResolvedValue({ data: { user: { id: "u2", identities: [] }, session: null }, error: null });
+    await expect(makeAccounts(async () => dupe.client, () => "").signUpWithPassword("ann@example.com", "s3cret")).rejects.toThrow(/already has an account/);
   });
 });

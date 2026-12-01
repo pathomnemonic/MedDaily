@@ -10,7 +10,7 @@ import { isNative, onAppUrl, parseAuthCallback } from "./native";
 export const appleSignInEnabled: boolean = import.meta.env.VITE_AUTH_APPLE === "on";
 export const accountsEnabled: boolean = supabaseConfigured && import.meta.env.VITE_ACCOUNTS !== "off";
 
-type Busy = "google" | "apple" | "email" | "verify" | "sync" | "delete" | "name" | "trial" | null;
+type Busy = "google" | "apple" | "email" | "verify" | "password" | "signup" | "sync" | "delete" | "name" | "trial" | null;
 export interface Notice { kind: "ok" | "error"; text: string }
 
 const read = (key: string): string | null => { try { return localStorage.getItem(key); } catch { return null; } };
@@ -158,6 +158,8 @@ export function useAccount(player: PlayerData, setPlayer: Dispatch<SetStateActio
     signInApple: () => run("apple", () => accounts!.signInApple()),
     sendEmailCode: (email: string) => run("email", async () => { await accounts!.sendEmailCode(email); setEmailSent(email.trim().toLowerCase()); setNotice({ kind: "ok", text: "Check your email for a sign-in code." }); }),
     verifyEmailCode: (code: string) => run("verify", async () => { if (!emailSent) return; await accounts!.verifyEmailCode(emailSent, code); setEmailSent(null); }),
+    signInWithPassword: (email: string, password: string) => run("password", () => accounts!.signInWithPassword(email, password)),
+    signUpWithPassword: (email: string, password: string) => run("signup", async () => { const r = await accounts!.signUpWithPassword(email, password); if (r.needsConfirmation) setNotice({ kind: "ok", text: "Account created. Check your email to confirm it, then sign in." }); }),
     cancelEmail: () => { setEmailSent(null); setNotice(null); },
     signOut: () => run("sync", async () => { await accounts!.signOut(); setUser(null); signedInFor.current = null; setPro(null); setEntitlement(null); setTrialAvail(false); setNotice({ kind: "ok", text: "Signed out. Your progress stays on this device." }); }),
     saveName: (name: string) => run("name", async () => { await accounts!.setDisplayName(name); setDisplayName(name.trim().slice(0, 20)); setNotice({ kind: "ok", text: "Name saved." }); }),

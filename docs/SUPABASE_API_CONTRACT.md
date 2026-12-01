@@ -75,7 +75,7 @@ Cleanup: rooms are ephemeral. Enable `pg_cron` and run
 
 ## 6. Accounts and sync (later phase, optional in the UI)
 
-- Sign-in options in Settings: email code or magic link, and "Continue with Google". Signing in from a guest session uses
+- Sign-in options in Settings: email code or magic link, email and password, and "Continue with Google". Signing in from a guest session uses
   `updateUser({ email })` / `linkIdentity({ provider: "google" })` so the user id, and therefore room history, is kept.
 - After first sign-in, call `rpc("ensure_profile", { p_name })`.
 - Cloud progress: `upsert` into `player_state` and `insert ... on conflict do nothing` into `results`. The client merges by taking the higher
@@ -88,6 +88,11 @@ Settings has an optional Account card (`src/AccountCard.tsx`, `src/useAccount.ts
 are set; `VITE_ACCOUNTS=off` hides it. Signed out, the app behaves exactly as before and the Supabase library is not loaded until it is needed.
 - **Sign-in:** "Continue with Google" (`signInWithOAuth`, PKCE, redirect `origin + pathname`) or an emailed code (`signInWithOtp` then `verifyOtp`, so it works even when the
   link is opened on another device). The email template should include the `{{ .Token }}` code, otherwise only the link works.
+- **Email and password (added for fleet parity, branch `feat/email-password-auth`):** the email section of the Account card also offers a password form:
+  `signInWithPassword` to sign in and `signUp` to create the account, with the confirmation email returning to the same redirect as the other email
+  flows (the native return link in the apps). Email confirmation stays on project wide, so a new account has no session until the emailed link is
+  opened; the card says so. Password sessions read as "Email" in the sign-in badge, like the code. The emailed code stays as the fallback in the same
+  section, and the Google and Apple flows are unchanged.
 - **First sign-in:** `ensure_profile()`, then a merge sync. Returning visitors with a stored session restore quietly.
 - **Sync:** pull `player_state` and `results`; merge (union of results, higher XP and bests; preferences adopted only on a device with no history); push the state row and only
   the results the cloud lacks (`on conflict do nothing`, so a recorded result never changes). Runs after sign-in, after each round (2.5 s debounce, can be switched off) and on demand.

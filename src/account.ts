@@ -18,6 +18,10 @@ export function friendlyAccountError(error: unknown): AccountError {
   if (/over_email_send_rate_limit|email rate limit|rate limit/i.test(text + code)) return new AccountError("Too many sign-in emails right now. Wait a little and try again, or use another sign-in option.");
   if (/otp_expired|token has expired|invalid.*(token|otp|code)|otp.*invalid/i.test(text + code)) return new AccountError("That code didn't work or has expired. Request a new one.");
   if (/invalid.*email|unable to validate email|email_address_invalid/i.test(text + code)) return new AccountError("That email address doesn't look right.");
+  if (/invalid login credentials/i.test(text + code)) return new AccountError("That email and password didn't match. Check them and try again, or use the email code instead.");
+  if (/user already registered|already been registered/i.test(text + code)) return new AccountError("That email already has an account. Sign in with your password, or use the email code.");
+  if (/email not confirmed/i.test(text + code)) return new AccountError("Confirm your email first: open the confirmation link we emailed you, or sign in with the email code.");
+  if (/password should be|weak.?password/i.test(text + code)) return new AccountError("Use a password of at least 6 characters.");
   if (/cancel_subscription_first/.test(text)) return new AccountError("Cancel your active subscription with its provider first, then delete the account.");
   if (/trial_already_used/.test(text)) return new AccountError("This account has already had its free trial.");
   if (/guest_cannot_start_trial/.test(text)) return new AccountError("Sign in to start your free trial.");
@@ -120,6 +124,30 @@ export function makeAccounts(getClient: () => Promise<SupabaseClient>, redirectT
       const c = await getClient();
       const { error } = await c.auth.verifyOtp({ email: email.trim().toLowerCase(), token, type: "email" });
       if (error) throw friendlyAccountError(error);
+    },
+    /** Sign-in with an email and password, the fleet's standard email method alongside the emailed code. */
+    async signInWithPassword(email: string, password: string): Promise<void> {
+      const clean = email.trim().toLowerCase();
+      if (!/^\S+@\S+\.\S+$/.test(clean)) throw new AccountError("That email address doesn't look right.");
+      if (!password) throw new AccountError("Enter your password.");
+      const c = await getClient();
+      const { error } = await c.auth.signInWithPassword({ email: clean, password });
+      if (error) throw friendlyAccountError(error);
+    },
+    /**
+     * Creates an account with an email and password. Email confirmation is on for the shared project, so a new
+     * account usually has no session until the emailed link is opened; needsConfirmation reports that case.
+     * Supabase answers an already registered email with a user that has no identities instead of an error.
+     */
+    async signUpWithPassword(email: string, password: string): Promise<{ needsConfirmation: boolean }> {
+      const clean = email.trim().toLowerCase();
+      if (!/^\S+@\S+\.\S+$/.test(clean)) throw new AccountError("That email address doesn't look right.");
+      if (password.length < 6) throw new AccountError("Use a password of at least 6 characters.");
+      const c = await getClient();
+      const { data, error } = await c.auth.signUp({ email: clean, password, options: { emailRedirectTo: isNative() ? NATIVE_AUTH_REDIRECT : redirectTo() } });
+      if (error) throw friendlyAccountError(error);
+      if (data.user && Array.isArray(data.user.identities) && data.user.identities.length === 0) throw new AccountError("That email already has an account. Sign in with your password, or use the email code.");
+      return { needsConfirmation: !data.session };
     },
     async signOut(): Promise<void> {
       const c = await getClient();
