@@ -33,7 +33,7 @@ Product rules that shape the code (from the owner, recorded in `docs/MONETIZATIO
 CI and deploy (`.github/workflows/`):
 
 - `ci.yml`: on PRs to `main` (and `feature/**` pushes) runs `npm install`, `npm test`, `npm run build`.
-- `pages.yml`: on push to `main`, runs `npm audit --audit-level=high`, `npm test`, `npm run build` with the `vars.VITE_*` repository variables, then deploys to Pages. **A high-severity audit finding or any failing test blocks the deploy**, silently from a user's point of view (the site just stays on the old build).
+- `pages.yml`: on push to `main` (and manual dispatch), runs `npm ci`, `npm audit --audit-level=high`, `npm test`, `npm run build` with the `vars.VITE_*` repository variables, then deploys to Pages. **A high-severity audit finding or any failing test blocks the deploy**, silently from a user's point of view (the site just stays on the old build). `package-lock.json` is committed (since Dec 13, 2026) and every workflow uses `npm ci`, so installs are reproducible; before that the lockfile was gitignored and a newly published `tar` advisory blocked two deploys with no code change. To fix an audit failure, update the lockfile (`npm audit fix` or a targeted `npm update`) and commit it.
 - `android-aab.yml`: manual; builds an unsigned release bundle with the Supabase values written into the file; sets `versionCode` to the run number.
 - `codemagic.yaml` (iOS): `ios-release` workflow, manual start only. Details in `docs/IOS_RELEASE.md`. It sets `CURRENT_PROJECT_VERSION` from `$BUILD_NUMBER` with `sed` on the committed Xcode project and adds `ios-config/PrivacyInfo.xcprivacy` to the target.
 
@@ -210,7 +210,7 @@ Deleting an account (`delete_my_account()`): refused with `cancel_subscription_f
 - The iOS project is committed with Swift Package Manager (no Podfile); its plugin packages resolve from `node_modules`, so `npm ci` must run before `cap sync`/build.
 - Monitoring/analytics never run in the native apps and the tip link never shows there; Apple and Google restrict outside-payment links in apps. Do not "fix" this by enabling them without updating the Terms, the privacy policy, and the iOS privacy manifest (`ios-config/PrivacyInfo.xcprivacy`) together.
 - Sign in with Apple is hidden until `VITE_AUTH_APPLE=on`; the provider's client secret in Supabase expires within six months.
-- `pages.yml` runs `npm audit --audit-level=high`; a newly published advisory can block deploys with no code change.
+- `pages.yml` runs `npm audit --audit-level=high`; with the lockfile committed, a deploy blocks only when the pinned versions have a high advisory, which an `npm audit fix` plus a committed lockfile resolves. Keep `package-lock.json` in step with `package.json` (`npm ci` fails when they differ).
 
 **Docs that are stale or partial**: `docs/MULTIPLAYER_SETUP.md` and parts of `docs/SETUP.md` describe the Firebase path. `docs/ADDING_A_GAME.md` is correct in outline but predates some wiring (`LISTED_GAME_IDS`, archive and Pro). `docs/ORION_PICKUP.md` is an operations queue, not architecture.
 
