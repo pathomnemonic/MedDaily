@@ -14,7 +14,7 @@
 // Ported from the Dx Dash pro-checkout function, keeping the actions Roundsy uses.
 
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2.117.3';
-import { PRODUCTS, chargeReturned, configuredProducts, describePrice, priceProblem, checkoutParams, portalConfig, productFor, grantsFromSubscriptions, grantArgsForSubscription, periodEnd, invoiceCharge, invoiceChargeId } from '../_shared/roundsy-billing.js';
+import { PRODUCTS, activeStoreGrant, chargeReturned, configuredProducts, describePrice, priceProblem, checkoutParams, portalConfig, productFor, grantsFromSubscriptions, grantArgsForSubscription, periodEnd, invoiceCharge, invoiceChargeId } from '../_shared/roundsy-billing.js';
 
 var STRIPE_KEY = Deno.env.get('ROUNDSY_STRIPE_SECRET_KEY') || '';
 var env = {};
@@ -160,6 +160,9 @@ Deno.serve(async function (req) {
     if (body.action === 'checkout') {
       var wanted = productFor(body.product_id || body.plan);
       if (!wanted) return json({ error: 'Unknown plan.' }, 400);
+      // already paying through the App Store or Google Play: a web subscription would charge twice for the same Pro
+      var held = await admin.from('pro_grants').select('source,plan,status,current_period_end').eq('user_id', user.id);
+      if (!held.error && activeStoreGrant(held.data, Math.floor(Date.now() / 1000))) return json({ error: 'You already have Pro through the App Store or Google Play. Manage it there; a second subscription here would charge you twice.' }, 409);
       // only a plan whose Stripe Price is set up the way the plan needs is ever sold
       // (a plan with no Price id set at all is left to answer "not for sale yet" below)
       var sellable = env[wanted.def.env] ? await prices() : [];

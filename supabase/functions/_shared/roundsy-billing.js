@@ -213,6 +213,23 @@ export function grantArgsForSubscription(user, plan, untilIso, trial) {
   };
 }
 
+/**
+ * Does this account already pay for Pro through a phone store? Takes the account's pro_grants rows. A web subscription on
+ * top would bill the member twice for the same thing, so checkout refuses and points them to the store instead.
+ * (A free trial or a promo grant does not count: those members are free to subscribe.)
+ */
+export function activeStoreGrant(grants, nowSec) {
+  var rows = grants || [];
+  for (var i = 0; i < rows.length; i++) {
+    var g = rows[i];
+    if (!g || (g.source !== 'apple' && g.source !== 'google') || g.plan === 'free') continue;
+    if (LIVE_STATUSES.indexOf(g.status) < 0) continue;
+    var end = Date.parse(g.current_period_end);
+    if (end > 0 && Math.floor(end / 1000) > nowSec) return g;
+  }
+  return null;
+}
+
 /** The line shown above the Pay button: the terms, and that digital products are delivered at once (which ends a right to withdraw). */
 function payNotice(site) {
   return 'By paying you agree to the Terms of Use (' + site + '/terms.html). Paid products are delivered to your account immediately; where the law gives a right to withdraw from a digital purchase, it ends once delivery starts.';
@@ -341,6 +358,9 @@ export async function handleEvent(event, deps) {
     var user3 = (obj.metadata && obj.metadata.user_id) || (obj.customer ? await rpc('stripe_customer_user', { p_customer: obj.customer }) : null);
     if (!user3) return { handled: false };
     await rpc('revoke_pro_source', { p_user: user3, p_source: 'stripe' });
+    // The web source holds one grant for the account: ending one subscription must not take away a second one the
+    // member still pays for (a monthly plan replaced by a yearly one, say). Ask Stripe what they still hold.
+    await restoreHeldSubscriptions(user3, deps);
     return { handled: true, action: 'subscription_ended' };
   }
 
