@@ -127,6 +127,16 @@ export async function storePrice(id: string): Promise<PlanPrice | null> {
   return data.priceText ? { id, ...data } : null;
 }
 
+/** Resolves with `fallback` if `work` has not settled within `ms`. Used so a purchase the store leaves "pending" can never freeze the paywall. */
+export function withTimeout<T>(work: Promise<T>, ms: number, fallback: T): Promise<T> {
+  return new Promise<T>((resolve) => {
+    const timer = setTimeout(() => resolve(fallback), ms);
+    work.then((value) => { clearTimeout(timer); resolve(value); }, () => { clearTimeout(timer); resolve(fallback); });
+  });
+}
+/** How long to wait for the store to finish an order before treating it as pending (a slow or approval-gated payment). */
+export const ORDER_WAIT_MS = 120_000;
+
 /** Opens the store payment sheet for one plan. Resolves through the finished handler, like Dx. */
 export async function buyProduct(id: string): Promise<BuyOutcome> {
   if (!(await startStore())) return { ok: false, error: "unavailable" };
@@ -143,7 +153,9 @@ export async function buyProduct(id: string): Promise<BuyOutcome> {
     pendingOrders.delete(id);
     return { ok: false, cancelled: String(err.code) === String(plugin.ErrorCode.PAYMENT_CANCELLED), error: err.message ?? "order_failed" };
   }
-  return done;
+  const outcome = await withTimeout(done, ORDER_WAIT_MS, { ok: false, error: "pending" } as BuyOutcome);
+  if (outcome.error === "pending") pendingOrders.delete(id); // the late finish is still picked up by verifyOwned on the next open
+  return outcome;
 }
 
 /** Whether the store says this device owns the plan right now. */
