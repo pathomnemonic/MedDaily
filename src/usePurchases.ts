@@ -59,6 +59,7 @@ export function usePurchases(account: AccountController) {
       if (native) {
         const out = await buyProduct(id);
         if (out.cancelled) setNote("Purchase cancelled. Nothing was charged.");
+        else if (out.error === "pending") setNote("Your purchase is waiting for the store to confirm it. Pro will switch on as soon as it does; Roundsy checks again each time you open the app.");
         else if (!out.ok) setNote("That purchase could not be started. Check your store account and try again.");
         else {
           const has = await verifyOwned();

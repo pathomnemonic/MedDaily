@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { PRO_PRODUCTS, bestOffer, isoDays, offerData } from "./purchases";
+import { PRO_PRODUCTS, bestOffer, isoDays, offerData, withTimeout } from "./purchases";
 
 describe("store product setup", () => {
   it("registers exactly the products that exist in the stores", () => {
@@ -28,5 +28,13 @@ describe("store product setup", () => {
     expect(bestOffer([plain, trial])).toBe(trial);
     expect(bestOffer([plain])).toBe(plain);
     expect(bestOffer([])).toBeUndefined();
+  });
+});
+
+describe("withTimeout", () => {
+  it("returns the work result when it settles in time, the fallback when it does not, and the fallback on rejection", async () => {
+    expect(await withTimeout(Promise.resolve("done"), 50, "late")).toBe("done");
+    expect(await withTimeout(new Promise<string>(() => undefined), 20, "late")).toBe("late");
+    expect(await withTimeout(Promise.reject(new Error("x")), 50, "failed")).toBe("failed");
   });
 });
