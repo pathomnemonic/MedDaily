@@ -34,7 +34,7 @@ import { requestTiltAccess, tiltStep, type TiltState } from "./mimeTilt";
 import { sfx } from "./audio";
 import { vibrate } from "./haptics";
 
-type Done = (score: number, maxScore: number, perfect: boolean, share?: string) => void;
+type Done = (score: number, maxScore: number, perfect: boolean, share?: string, missed?: readonly { game: GameId; itemId: string }[]) => void;
 type Specialty = "general" | "internal" | "familymed" | "neurology" | "cardiology" | "emergency" | "criticalcare" | "anesthesia" | "surgery" | "orthopedics" | "urology" | "otolaryngology" | "ophthalmology" | "pediatrics" | "obgyn" | "psychiatry" | "infectious" | "allergy" | "nephrology" | "pulmonology" | "endocrine" | "dermatology" | "rheumatology" | "hemeonc" | "gastro" | "geriatrics" | "radiology" | "anatomy" | "pathology" | "pharmacology" | "biostatistics";
 interface Props { seed: number; onDone: Done; specialty?: Specialty }
 export function GameBoard({ game, seed, onDone, specialty = "general", practice = false, onExit }: Props & { game: GameId; practice?: boolean; onExit?: () => void }) {
@@ -326,6 +326,7 @@ function TriviaRumble({ seed, onDone, onExit }: Props & { onExit?: () => void })
   const [seconds, setSeconds] = useState(RUMBLE_SECONDS);
   const done = useRef(false);
   const spinTimer = useRef<number | null>(null);
+  const missedRef = useRef<{ game: GameId; itemId: string }[]>([]);
   useEffect(() => () => { if (spinTimer.current !== null) window.clearTimeout(spinTimer.current); }, []);
   const currentPlayer = players[turn];
   const limit = mode === "solo" ? 24 : 36;
@@ -345,7 +346,7 @@ function TriviaRumble({ seed, onDone, onExit }: Props & { onExit?: () => void })
     const list = mode === "solo" ? [names[0].trim() || "Player 1"] : [names[0].trim() || "Player 1", names[1].trim() || "Player 2"];
     setPlayers(list.map(newRumblePlayer));
     setTurn(0); setRound(0); setRotation(0); setCategory(null); setQuestion(null); setPicked(null);
-    setWinner(null); setUsed({}); done.current = false; setStage("spin");
+    setWinner(null); setUsed({}); done.current = false; missedRef.current = []; setStage("spin");
   };
 
   const deal = (selected: TriviaCategory) => {
@@ -382,6 +383,7 @@ function TriviaRumble({ seed, onDone, onExit }: Props & { onExit?: () => void })
     setPicked(index);
     setLastCorrect(index === question.answer);
     const correct = index === question.answer;
+    if (!correct && mode === "solo") missedRef.current.push({ game: "trivia" as GameId, itemId: question.id });
     reward(correct, null, correct ? "+1" : undefined);
     const nextPlayers = players.map((player, playerIndex) => {
       if (playerIndex !== turn) return player;
@@ -403,7 +405,7 @@ function TriviaRumble({ seed, onDone, onExit }: Props & { onExit?: () => void })
     if (!done.current) {
       done.current = true;
       const top = [...players].sort((a, b) => b.crowns.length - a.crowns.length || b.correct - a.correct)[0];
-      onDone(result.score, result.maxScore, result.perfect, "Trivia Rumble · " + top.crowns.length + "/6 badges\n" + triviaCategories.map((cat) => top.crowns.includes(cat.id) ? cat.icon : "▫️").join(" ") + "\n" + top.correct + " correct" + (mode === "pass" ? " · " + players.length + "-player game" : ""));
+      onDone(result.score, result.maxScore, result.perfect, "Trivia Rumble · " + top.crowns.length + "/6 badges\n" + triviaCategories.map((cat) => top.crowns.includes(cat.id) ? cat.icon : "▫️").join(" ") + "\n" + top.correct + " correct" + (mode === "pass" ? " · " + players.length + "-player game" : ""), mode === "solo" ? missedRef.current : undefined);
     }
   };
 
@@ -772,7 +774,7 @@ function DoctorDle({ seed, onDone, onExit }: Props & { onExit?: () => void }) {
     if (correct || next.length >= 6) {
       setEnded(true); setWon(correct);
       setNote(correct ? "Diagnosis confirmed." : "No guesses remaining. Review the case.");
-      if (!done.current) { done.current = true; onDone(correct ? Math.max(0, 100 - (next.length - 1) * 15 - manualHints * 5) : 0, 100, correct && next.length === 1 && manualHints === 0, "Differential " + (correct ? next.length : "X") + "/6\n" + "🟥".repeat(correct ? next.length - 1 : 6) + (correct ? "🟩" : "") + (manualHints ? "\n💡 " + manualHints + (manualHints === 1 ? " hint" : " hints") : "")); }
+      if (!done.current) { done.current = true; onDone(correct ? Math.max(0, 100 - (next.length - 1) * 15 - manualHints * 5) : 0, 100, correct && next.length === 1 && manualHints === 0, "Differential " + (correct ? next.length : "X") + "/6\n" + "🟥".repeat(correct ? next.length - 1 : 6) + (correct ? "🟩" : "") + (manualHints ? "\n💡 " + manualHints + (manualHints === 1 ? " hint" : " hints") : ""), correct ? undefined : [{ game: "diagnosis" as GameId, itemId: item.id }]); }
     } else {
       setClueCount((n) => Math.min(item.clues.length, n + 1));
       setNote("Not quite. A new clue has been added.");

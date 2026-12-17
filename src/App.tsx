@@ -33,6 +33,8 @@ import PaywallPage from "./Paywall";
 import { usePurchases, type PurchasesController } from "./usePurchases";
 import type { AccountController } from "./useAccount";
 import { completedToday, loadPlayer, playStreak, recordResult, savePlayer, type PlayerData } from "./storage";
+import { recordMissed, dueItems } from "./review";
+import ReviewScreen from "./components/ReviewScreen";
 import { freezesLeft } from "./freezes";
 import { loadOnboarding, shouldShowOnboarding, markOnboardingSeen, shouldShowCoachMark, markCoachMarkSeen, type OnboardingState } from "./onboarding";
 import Onboarding from "./components/Onboarding";
@@ -47,7 +49,7 @@ type Mode = "general" | "specialty";
 /** Specialty-focused daily tracks are built but hidden: the per-specialty puzzle banks are too thin to sustain them (decided Nov 2026). Flip on only after the content is deep enough. */
 const SPECIALTY_TRACKS_VISIBLE = false;
 type Specialty = "internal" | "familymed" | "neurology" | "cardiology" | "emergency" | "criticalcare" | "anesthesia" | "surgery" | "orthopedics" | "urology" | "otolaryngology" | "ophthalmology" | "pediatrics" | "obgyn" | "psychiatry" | "infectious" | "allergy" | "nephrology" | "pulmonology" | "endocrine" | "dermatology" | "rheumatology" | "hemeonc" | "gastro" | "geriatrics" | "radiology" | "anatomy" | "pathology" | "pharmacology" | "biostatistics";
-type Screen = "home" | "stats" | "settings" | "friends" | "archive" | "pro";
+type Screen = "home" | "stats" | "settings" | "friends" | "archive" | "pro" | "review";
 interface GameMeta { id: GameId; title: string; subtitle: string; description: string; icon: string; wash: string; time: string; category: string; difficulty: 1 | 2 | 3; hidden?: boolean; }
 /** Per-game finale stamps: [perfect, great, complete, try again]. */
 const FINALE: Partial<Record<GameId,[string,string,string,string]>> = {
@@ -345,7 +347,7 @@ const showCoachMark = !showOnboarding && shouldShowCoachMark(onboarding);
     setPartyRun(false);setCompletion(null);setActiveGame(id);setPractice(false);setStartAt(seedFor(id,day));setGameStartedAt(Date.now());setLastShare("");setScreen("home");setNotice("");
     window.scrollTo({top:0,behavior:player.reducedMotion?"auto":"smooth"});
   };
-  const finishGame=(score:number,maxScore:number,perfect:boolean,share?:string)=>{
+  const finishGame=(score:number,maxScore:number,perfect:boolean,share?:string,missed?:readonly {game:import("./lib").GameId;itemId:string}[])=>{
     const gameTitle=GAMES.find(g=>g.id===activeGame)?.title??"Roundsy game";
     const filled=Math.max(0,Math.min(10,Math.round(score/Math.max(1,maxScore)*10)));
     const fallback="🟩".repeat(filled)+"⬜".repeat(10-filled)+(perfect?"\n✨ Perfect run":"");
@@ -384,11 +386,12 @@ const showCoachMark = !showOnboarding && shouldShowCoachMark(onboarding);
       setPlayer(cur=>{const n={...cur,xp:(cur.xp??0)+gain};savePlayer(n);return n;});
       return;
     }
-    if(practice){setPlayer(cur=>{const n={...cur,xp:(cur.xp??0)+gain};savePlayer(n);return n;});return;}
+    if(practice){setPlayer(cur=>{let n={...cur,xp:(cur.xp??0)+gain};if(missed&&missed.length>0){n={...n,review:recordMissed(n.review??[],missed,dailyDateKey())};}savePlayer(n);return n;});return;}
     const result={date:gameDate,game:activeGame!,scope,score,maxScore,perfect,durationSeconds:Math.max(0,Math.round((Date.now()-gameStartedAt)/1000)),...(archiveDay?{archive:true}:{})};
     const nextPlayer = {...recordResult(player,result),xp:(player.xp??0)+gain};
     savePlayer(nextPlayer);
     setPlayer(nextPlayer);
+    if(missed&&missed.length>0){const withReview={...nextPlayer,review:recordMissed(nextPlayer.review??[],missed,dailyDateKey())};savePlayer(withReview);setPlayer(withReview);}
     account.afterResult();
     setArchiveRunDay(null);
     setNotice(archiveDay?"Archive result saved on this device.":hasDriveConnection() ? "Result saved. Syncing your private Drive copy…" : "Daily result saved on this device.");
@@ -508,7 +511,7 @@ const showCoachMark = !showOnboarding && shouldShowCoachMark(onboarding);
         {room&&<RoomScores room={room}/>}
         {lastShare&&<div className="result-share-row"><span>ROUND COMPLETE</span><button className="button button-soft" onClick={()=>{if(navigator.share)void navigator.share({title:"Roundsy result",text:lastShare}).catch(()=>{});else void navigator.clipboard?.writeText(lastShare);}}>Share result ↗</button></div>}
         <div className="under-game"><span>♡ Take a breath between rounds.</span><span>{practice?"Practice runs are not recorded":roomCode?"Your result is shared with this room":"One daily result per game and mode · new puzzles "+nextDailyLabel().text}</span></div>
-      </div>:screen==="stats"?<StatsPage player={player} scope={scope} streak={streak} done={doneToday} pro={account.pro} onSeePro={()=>setScreen("pro")}/>:screen==="settings"?<SettingsPage mode={mode} specialty={specialty} setMode={setMode} setSpecialty={setSpecialty} updateTheme={updateTheme} player={player} driveConnected={hasDriveConnection()} updateSetting={updateSetting} exportData={exportData} importData={importData} account={account} purchases={purchases} onOpenPaywall={()=>setScreen("pro")} onDriveSync={async()=>{setNotice("Connecting to Google Drive…");try{const merged=await connectAndSync(player);savePlayer(merged);setPlayer(merged);setNotice("Google Drive sync complete. Your progress is backed up privately.");}catch(e){setNotice((e as Error).message);}}}/>:screen==="friends"?<FriendsPage room={room} roomName={roomName} setRoomName={setRoomName} joinCode={joinCode} setJoinCode={setJoinCode} busy={roomBusy} live={multiplayerConfigured()} games={GAMES} onJoin={joinFriendsRoom} onPlay={(r)=>openGame(r.gameId,true,r.seed,true)} onLeave={closeRoom} />:screen==="archive"?<ArchivePage player={player} scope={scope} pro={account.pro} today={date} onPlay={openArchiveGame} onSeePro={()=>setScreen("pro")}/>:screen==="pro"?<PaywallPage account={account} purchases={purchases} onSignIn={()=>setScreen("settings")}/>:<HomePage player={player} scope={scope} today={date} openGame={openGame} onArchive={()=>setScreen("archive")} showCoachMark={showCoachMark} onDismissCoach={()=>{setOnboarding(markCoachMarkSeen(onboarding));}}/>}
+      </div>:screen==="stats"?<StatsPage player={player} scope={scope} streak={streak} done={doneToday} pro={account.pro} onSeePro={()=>setScreen("pro")}/>:screen==="settings"?<SettingsPage mode={mode} specialty={specialty} setMode={setMode} setSpecialty={setSpecialty} updateTheme={updateTheme} player={player} driveConnected={hasDriveConnection()} updateSetting={updateSetting} exportData={exportData} importData={importData} account={account} purchases={purchases} onOpenPaywall={()=>setScreen("pro")} onDriveSync={async()=>{setNotice("Connecting to Google Drive…");try{const merged=await connectAndSync(player);savePlayer(merged);setPlayer(merged);setNotice("Google Drive sync complete. Your progress is backed up privately.");}catch(e){setNotice((e as Error).message);}}}/>:screen==="friends"?<FriendsPage room={room} roomName={roomName} setRoomName={setRoomName} joinCode={joinCode} setJoinCode={setJoinCode} busy={roomBusy} live={multiplayerConfigured()} games={GAMES} onJoin={joinFriendsRoom} onPlay={(r)=>openGame(r.gameId,true,r.seed,true)} onLeave={closeRoom} />:screen==="archive"?<ArchivePage player={player} scope={scope} pro={account.pro} today={date} onPlay={openArchiveGame} onSeePro={()=>setScreen("pro")}/>:screen==="review"?<ReviewScreen player={player} pro={account.pro} today={date} onUpdatePlayer={(p:PlayerData)=>{savePlayer(p);setPlayer(p);}} onSeePro={()=>setScreen("pro")}/>:screen==="pro"?<PaywallPage account={account} purchases={purchases} onSignIn={()=>setScreen("settings")}/>:<HomePage player={player} scope={scope} today={date} openGame={openGame} onArchive={()=>setScreen("archive")} onReview={()=>setScreen("review")} showCoachMark={showCoachMark} onDismissCoach={()=>{setOnboarding(markCoachMarkSeen(onboarding));}}/>}
     </main>
         {challengeNotice && <div className="challenge-notice" role="status"><span>{challengeNotice}</span><button className="button button-quiet" onClick={() => setChallengeNotice(null)}>✕</button></div>}
     {completion&&<div className="complete-overlay" role="dialog" aria-modal="true" aria-label="Round complete" onClick={()=>setCompletion(null)}>
@@ -547,7 +550,7 @@ const showCoachMark = !showOnboarding && shouldShowCoachMark(onboarding);
   </div>;
 }
 
-function HomePage({player,scope,today,openGame:rawOpenGame,onArchive,showCoachMark,onDismissCoach}:{player:PlayerData;scope:string;today:string;openGame:(id:GameId,practice?:boolean)=>void;onArchive:()=>void;showCoachMark?:boolean;onDismissCoach?:()=>void}){
+function HomePage({player,scope,today,openGame:rawOpenGame,onArchive,onReview,showCoachMark,onDismissCoach}:{player:PlayerData;scope:string;today:string;openGame:(id:GameId,practice?:boolean)=>void;onArchive:()=>void;onReview:()=>void;showCoachMark?:boolean;onDismissCoach?:()=>void}){
   const openGame=(id:GameId,practice?:boolean)=>{if(showCoachMark&&onDismissCoach)onDismissCoach();rawOpenGame(id,practice);};
 const featuredId=featuredToday(today);
   const ordered=[...LISTED.filter(g=>g.id===featuredId),...LISTED.filter(g=>g.id!==featuredId)];
@@ -556,6 +559,7 @@ const featuredId=featuredToday(today);
     const pool=left.length?left:LISTED;
     openGame(pool[Math.floor(Math.random()*pool.length)].id,left.length===0);
   };
+  const dueCount=dueItems(player.review??[],today).length;
   return <div className="home-page page-enter">
     <a className="dx-banner" href="https://pathomnemonic.github.io/buzzword-dash-v2/" target="_blank" rel="noreferrer" aria-label="Play Dx Dash, our companion game, in a new tab">
       <span className="dx-rays" aria-hidden="true"/>
@@ -564,6 +568,7 @@ const featuredId=featuredToday(today);
       <span className="dx-copy"><b>Name the diagnosis. Beat the clock!</b><small>Our companion game · opens in a new tab</small></span>
       <span className="dx-play">PLAY<i>▶</i></span>
     </a>
+    {(player.review??[]).length>0&&<button className="review-entry" onClick={onReview} aria-label="Open review mode">{dueCount>0?<><span className="review-entry-icon">🔄</span><span className="review-entry-copy"><b>{dueCount} {dueCount===1?"question":"questions"} to review</b><small>Missed questions, spaced over time</small></span><span className="review-entry-go">REVIEW ▶</span></>:<><span className="review-entry-icon">✓</span><span className="review-entry-copy"><b>Reviews up to date</b><small>Next review coming soon</small></span></>}</button>}
     <div className="game-grid" onPointerMove={e=>{if(e.pointerType!=="mouse")return;const card=(e.target as HTMLElement).closest(".game-card") as HTMLElement|null;if(!card)return;const b=card.getBoundingClientRect();card.style.setProperty("--ry",(((e.clientX-b.left)/b.width-.5)*10).toFixed(1)+"deg");card.style.setProperty("--rx",(-((e.clientY-b.top)/b.height-.5)*10).toFixed(1)+"deg");}} onPointerOut={e=>{const card=(e.target as HTMLElement).closest(".game-card") as HTMLElement|null;if(card){card.style.removeProperty("--rx");card.style.removeProperty("--ry");}}}>
       {ordered.map((game,index)=>{
         const spotlight=game.id===featuredId;

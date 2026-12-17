@@ -55,3 +55,42 @@ describe("cloud progress", () => {
     expect(mergePlayerData(merged, remote).changedLocal).toBe(false);
   });
 });
+import { cleanQueue, type ReviewEntry } from "./review";
+
+describe("review queue in cloud sync (Package 7)", () => {
+  it("carries the review queue in the state row settings", () => {
+    const review: ReviewEntry[] = [{ game: "diagnosis" as ReviewEntry["game"], itemId: "d01", stage: 1, due: "2027-01-05", missedOn: "2027-01-01" }];
+    const row = toStateRow(player({ review }));
+    expect(Array.isArray(row.settings.review)).toBe(true);
+    const cleaned = cleanQueue(row.settings.review);
+    expect(cleaned).toHaveLength(1);
+    expect(cleaned[0]).toMatchObject({ game: "diagnosis", itemId: "d01", stage: 1 });
+  });
+
+  it("does not carry reviewServed in the state row (device-local only)", () => {
+    const row = toStateRow(player({ reviewServed: { "2027-01-01": 3 } } as Partial<import("./storage").PlayerData>));
+    expect(row.settings).not.toHaveProperty("reviewServed");
+  });
+
+  it("unions review queues on merge, keeping the entry further along", () => {
+    const localReview: ReviewEntry[] = [{ game: "diagnosis" as ReviewEntry["game"], itemId: "d01", stage: 0, due: "2027-01-03", missedOn: "2027-01-01" }];
+    const remoteReview: ReviewEntry[] = [
+      { game: "diagnosis" as ReviewEntry["game"], itemId: "d01", stage: 2, due: "2027-01-15", missedOn: "2027-01-01" },
+      { game: "trivia" as ReviewEntry["game"], itemId: "t01", stage: 0, due: "2027-01-04", missedOn: "2027-01-03" },
+    ];
+    const local = player({ results: [r("2027-01-01", "medle")], review: localReview });
+    const remote = { state: { xp: 0, bests: {}, settings: { review: remoteReview } }, results: [] };
+    const { merged, changedLocal } = mergePlayerData(local, remote);
+    expect(merged.review).toHaveLength(2);
+    const d01 = merged.review!.find((e) => e.game === "diagnosis" && e.itemId === "d01")!;
+    expect(d01.stage).toBe(2); // remote was further along
+    expect(changedLocal).toBe(true);
+  });
+
+  it("reports no review change when queues are identical", () => {
+    const review: ReviewEntry[] = [{ game: "trivia" as ReviewEntry["game"], itemId: "t01", stage: 1, due: "2027-01-10", missedOn: "2027-01-05" }];
+    const local = player({ results: [r("2027-01-01", "medle")], review });
+    const remote = { state: { xp: 0, bests: {}, settings: { review } }, results: [] };
+    expect(mergePlayerData(local, remote).changedLocal).toBe(false);
+  });
+});

@@ -164,3 +164,28 @@ describe("streak rules for archive plays and frozen days", () => {
     expect(completedToday(player)).toBe(1);
   });
 });
+import { cleanQueue, cleanServed } from "./review";
+
+describe("loadPlayer review queue validation (Package 7)", () => {
+  it("loads existing saves without the review field exactly as before", () => {
+    const player = emptyPlayer();
+    // No review field: treated as empty.
+    expect(player.review).toBeUndefined();
+    // After cleanQueue (what loadPlayer runs), undefined yields [].
+    expect(cleanQueue(undefined)).toEqual([]);
+  });
+
+  it("validates good review entries and drops bad ones", () => {
+    const good = { game: "diagnosis", itemId: "d01", stage: 0, due: "2027-01-02", missedOn: "2027-01-01" };
+    const badShape = { game: "medle", itemId: "x", stage: 0, due: "2027-01-02", missedOn: "2027-01-01" };
+    const result = cleanQueue([good, badShape, null]);
+    expect(result).toHaveLength(1);
+    expect(result[0]).toMatchObject(good);
+  });
+
+  it("loads and validates reviewServed, dropping stale date keys", () => {
+    const today = dailyDateKey();
+    expect(cleanServed({ [today]: 3, "2020-01-01": 10 }, today)).toEqual({ [today]: 3 });
+    expect(cleanServed(undefined, today)).toEqual({});
+  });
+});

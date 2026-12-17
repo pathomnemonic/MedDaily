@@ -255,6 +255,13 @@ main{max-width:1440px;margin:0 auto;padding:0 38px 54px;min-height:calc(100vh - 
 .section-aside{font:400 9px "DM Mono";letter-spacing:1px;color:hsl(calc(var(--hue) - 39) calc(24% * var(--sat)) 56%);padding-bottom:4px}
 .game-grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:15px}
 .game-card{position:relative;overflow:hidden;min-height:240px;text-align:left;border:1px solid hsl(calc(var(--hue) - 34) calc(100% * var(--sat)) 86% / .15);border-radius:21px;background:linear-gradient(145deg,hsl(calc(var(--hue) - 38) calc(43% * var(--sat)) 21% / .93),hsl(calc(var(--hue) - 38) calc(51% * var(--sat)) 13% / .94));box-shadow:0 11px 28px rgba(0,0,0,.2),inset 0 1px 0 rgba(255,255,255,.05);padding:16px;cursor:pointer;transition:transform .22s,border .22s,box-shadow .22s;animation:cardAppear .45s both}
+.review-entry{display:flex;align-items:center;gap:12px;width:100%;padding:14px 18px;margin-bottom:15px;border:1px solid hsl(calc(var(--hue) - 34) calc(100% * var(--sat)) 86% / .15);border-radius:16px;background:linear-gradient(145deg,hsl(calc(var(--hue) + 20) calc(43% * var(--sat)) 21% / .93),hsl(calc(var(--hue) + 20) calc(51% * var(--sat)) 13% / .94));cursor:pointer;transition:transform .22s;text-align:left;animation:cardAppear .45s both}
+.review-entry:hover{transform:scale(1.015)}
+.review-entry-icon{font-size:28px;flex-shrink:0}
+.review-entry-copy{flex:1;display:flex;flex-direction:column;gap:2px}
+.review-entry-copy b{font-size:14px;color:hsl(calc(var(--hue) - 34) calc(100% * var(--sat)) 95%)}
+.review-entry-copy small{font-size:11px;color:hsl(calc(var(--hue) - 40) calc(37% * var(--sat)) 72%)}
+.review-entry-go{font-size:11px;font-weight:700;letter-spacing:.06em;color:hsl(calc(var(--hue) + 10) calc(80% * var(--sat)) 70%);flex-shrink:0}
 @keyframes cardAppear{from{opacity:0;transform:translateY(10px)}to{opacity:1;transform:translateY(0)}}
 .game-card:before{content:"";position:absolute;width:150px;height:150px;border-radius:50%;right:-45px;top:38px;background:var(--wash,rgba(121,215,250,.12));filter:blur(1px);opacity:.58;transition:transform .3s,opacity .3s}
 .game-card:after{content:"";position:absolute;inset:0;background:linear-gradient(125deg,rgba(255,255,255,.035),transparent 38%);pointer-events:none}
@@ -412,6 +419,17 @@ main{max-width:1440px;margin:0 auto;padding:0 38px 54px;min-height:calc(100vh - 
 .file-label{position:relative;overflow:hidden}.file-label input{position:absolute;inset:0;opacity:0;cursor:pointer}
 .setup-hint{font-size:9px!important;color:hsl(calc(var(--hue) - 41) calc(28% * var(--sat)) 62%)!important}
 .friends-hero{margin-bottom:27px}.friends-hero p{max-width:620px;color:hsl(calc(var(--hue) - 40) calc(37% * var(--sat)) 76%);font-size:12px;line-height:1.7}
+.review-page{max-width:680px;margin:0 auto;padding:24px 16px}
+.review-card{padding:20px}
+.review-question .eyebrow{margin-bottom:8px}
+.review-question h3{margin:8px 0 14px;font-size:16px;line-height:1.5;color:hsl(calc(var(--hue) - 34) calc(100% * var(--sat)) 93%)}
+.review-clues{margin-bottom:14px}
+.review-options{display:flex;flex-direction:column;gap:8px;margin-top:12px}
+.review-options .button{text-align:left;justify-content:flex-start}
+.review-reveal{margin-top:14px}
+.review-correct{color:#4ade80;font-weight:600;font-size:15px}
+.review-wrong{color:#f87171;font-weight:600;font-size:15px}
+.review-explanation{margin:10px 0;font-size:13px;line-height:1.6;color:hsl(calc(var(--hue) - 40) calc(37% * var(--sat)) 78%)}
 .friends-grid{display:grid;grid-template-columns:1fr 1fr;gap:15px}
 .friends-card{padding:23px;border:1px solid var(--line);border-radius:20px;background:hsl(calc(var(--hue) - 36) calc(47% * var(--sat)) 16% / .8);box-shadow:var(--shadow)}
 .friends-card-icon{height:42px;width:42px;display:grid;place-items:center;border-radius:13px;background:rgba(114,240,197,.12);color:var(--mint);font-size:23px;margin-bottom:13px}

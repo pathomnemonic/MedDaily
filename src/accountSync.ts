@@ -1,5 +1,6 @@
 import type { GameId } from "./lib";
 import type { GameResult, PlayerData } from "./storage";
+import { cleanQueue, mergeQueues } from "./review";
 
 /** Row shapes of meddaily.results and meddaily.player_state. */
 export interface ResultRow { day: string; game_id: string; scope: string; score: number; max_score: number; perfect: boolean; duration_seconds: number; archive?: boolean }
@@ -34,7 +35,7 @@ export function toStateRow(player: PlayerData): StateRow {
   for (const [game, value] of Object.entries(player.bests ?? {})) if (typeof value === "number" && Number.isFinite(value)) bests[game] = clampInt(value);
   return {
     xp: clampInt(player.xp, 1_000_000_000), bests,
-    settings: { sound: player.sound, music: player.music, haptics: player.haptics, reducedMotion: player.reducedMotion, hideStreaks: player.hideStreaks, theme: player.theme, frozenDays: cleanDays(player.frozenDays) }
+    settings: { sound: player.sound, music: player.music, haptics: player.haptics, reducedMotion: player.reducedMotion, hideStreaks: player.hideStreaks, theme: player.theme, frozenDays: cleanDays(player.frozenDays), review: cleanQueue(player.review) }
   };
 }
 
@@ -63,8 +64,15 @@ export function mergePlayerData(local: PlayerData, remote: { state: StateRow | n
   const remoteFrozen = cleanDays(remote.state?.settings?.frozenDays);
   const frozenDays = [...new Set([...localFrozen, ...remoteFrozen])].sort();
   const frozenChanged = frozenDays.length !== localFrozen.length;
+  const localReview = cleanQueue(local.review);
+  const remoteReview = cleanQueue(remote.state?.settings?.review);
+  const review = mergeQueues(localReview, remoteReview);
+  const reviewChanged = review.length !== localReview.length || review.some((e) => {
+    const l = localReview.find((x) => x.game === e.game && x.itemId === e.itemId);
+    return !l || l.stage !== e.stage || l.due !== e.due || l.missedOn !== e.missedOn;
+  });
 
-  let merged: PlayerData = { ...local, results, bests, xp, frozenDays };
+  let merged: PlayerData = { ...local, results, bests, xp, frozenDays, review };
   const freshDevice = local.results.length === 0 && (local.xp ?? 0) === 0;
   let settingsAdopted = false;
   if (freshDevice && remote.state?.settings) {
@@ -80,5 +88,5 @@ export function mergePlayerData(local: PlayerData, remote: { state: StateRow | n
     };
     settingsAdopted = true;
   }
-  return { merged, changedLocal: added > 0 || bestsChanged || xp !== (local.xp ?? 0) || settingsAdopted || frozenChanged };
+  return { merged, changedLocal: added > 0 || bestsChanged || xp !== (local.xp ?? 0) || settingsAdopted || frozenChanged || reviewChanged };
 }

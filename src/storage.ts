@@ -1,5 +1,7 @@
 import { dailyDateKey, LISTED_GAME_IDS, type GameId } from "./lib";
 import type { ThemeSettings } from "./theme";
+import { cleanQueue, cleanServed, type ReviewEntry, type ReviewServed } from "./review";
+import { dailyDateKey as reviewToday } from "./lib";
 
 export interface GameResult {
   date: string;
@@ -24,6 +26,10 @@ export interface PlayerData {
   hideStreaks: boolean;
   /** Days a streak freeze has covered, as date keys. A frozen day counts as kept for the streak, never as played. */
   frozenDays?: string[];
+  /** Spaced repetition review queue entries. Validated and capped on load. */
+  review?: ReviewEntry[];
+  /** How many review items were served today, keyed by date. Device-local, not synced. */
+  reviewServed?: ReviewServed;
 }
 const KEY = "meddaily:player:v1";
 const empty = (): PlayerData => ({ results: [], bests: {}, sound: true, music: true, xp: 0, reducedMotion: false, hideStreaks: false });
@@ -34,6 +40,8 @@ export function loadPlayer(): PlayerData {
     const loaded = { ...empty(), ...parsed, ...(legacy ? { sound: true, music: true } : {}), results: Array.isArray(parsed?.results) ? parsed.results.filter((r) => r && typeof r === "object" && typeof r.date === "string" && typeof r.game === "string").map((r) => ({ ...r, scope: r.scope ?? "general" })) : [], bests: parsed?.bests && typeof parsed.bests === "object" && !Array.isArray(parsed.bests) ? parsed.bests : {} };
     loaded.xp = Number.isFinite(Number(loaded.xp)) ? Math.max(0, Math.min(Number(loaded.xp), 1e9)) : 0;
     loaded.frozenDays = Array.isArray(parsed?.frozenDays) ? [...new Set(parsed.frozenDays.filter((d): d is string => typeof d === "string" && /^\d{4}-\d{2}-\d{2}$/.test(d)))].sort() : [];
+    loaded.review = cleanQueue(parsed?.review);
+    loaded.reviewServed = cleanServed(parsed?.reviewServed, reviewToday());
     return loaded;
   } catch { return empty(); }
 }
