@@ -1,22 +1,48 @@
 # Roundsy iOS release (Codemagic cloud Mac, no Mac needed)
 
-`codemagic.yaml` (repo root) defines the `ios-release` workflow, modeled on Dx Dash. **It has not been run.** There is no `triggering:` block, so it never starts on a push; start it by hand once the account is ready. The Xcode project is committed (Capacitor 8, Swift Package Manager, no CocoaPods), so unlike Dx the workflow syncs the existing project instead of creating one.
+`codemagic.yaml` (repo root) defines the `ios-release` workflow, modeled on Dx Dash. There is no `triggering:` block, so it never starts on a push; start it by hand once the account is ready. The Xcode project is committed (Capacitor 8, Swift Package Manager, no CocoaPods), so unlike Dx the workflow syncs the existing project instead of creating one.
 
 ## What the workflow does
 1. `npm ci` and `npm test`.
 2. `npm run build` (type check and web build).
-3. `npx cap sync ios` (copies the web build in and refreshes the Swift package list; checked locally, it changes no tracked file).
-4. Sets the build number from Codemagic's `$BUILD_NUMBER` in the Xcode project settings.
-5. Lints the plists and adds `ios-config/PrivacyInfo.xcprivacy` to the app target.
-6. `xcode-project use-profiles` (automatic signing for `com.pathomnemonic.roundsy` through the App Store Connect integration).
-7. `xcode-project build-ipa --project ios/App/App.xcodeproj --scheme App`, then uploads to TestFlight.
+3. Pro payment stack self check against the built `dist` directory. The build fails if any piece of the stack is missing from the bundle.
+4. Writes a build provenance artifact recording the commit, build number, and date.
+5. `npx cap sync ios` (copies the web build in and refreshes the Swift package list; checked locally, it changes no tracked file).
+6. Sets the build number from Codemagic's `$BUILD_NUMBER` in the Xcode project settings.
+7. Lints the plists and adds `ios-config/PrivacyInfo.xcprivacy` to the app target.
+8. `xcode-project use-profiles` (automatic signing for `com.pathomnemonic.roundsy` through the App Store Connect integration).
+9. `xcode-project build-ipa --project ios/App/App.xcodeproj --scheme App`, then uploads to TestFlight.
+
+## Pro payment stack in source
+
+The full Pro payment stack is present at origin/main:
+
+| Piece | Location |
+|---|---|
+| Products: roundsy_pro_monthly ($0.99/mo P1M), roundsy_pro_yearly ($9.99/yr P1Y) | src/purchases.ts (PRO_PRODUCTS) |
+| Purchase flow (native store plugin) | src/purchases.ts (buyProduct, startStore, storePrice) |
+| Web checkout (Stripe fallback) | src/usePurchases.ts (account.checkoutUrl) |
+| Paywall with both plans, restore, manage | src/Paywall.tsx |
+| Account trial (7 days, no card) | src/Paywall.tsx (account.trialAvailable / account.startTrial) |
+| Store trial (FREE_TRIAL pricing phase) | src/purchases.ts (offerData, bestOffer) |
+| Restore purchases | src/purchases.ts (restoreStorePurchases) |
+| Entitlement decided on server | src/usePurchases.ts (verifyPurchase / refreshPro) |
+| Archive play (Pro gated) | src/archive.ts |
+| Streak freezes (Pro only, 2/mo, no rollover) | src/freezes.ts (FREEZES_PER_MONTH = 2) |
+| Server: checkout | supabase/functions/roundsy-checkout/index.js |
+| Server: IAP verify | supabase/functions/roundsy-iap-verify/index.js |
+| Server: Stripe webhook | supabase/functions/roundsy-stripe-webhook/index.js |
+| Shared billing logic | supabase/functions/_shared/roundsy-billing.js |
+| Shared store verify logic | supabase/functions/_shared/roundsy-storeverify.js |
+
+Build provenance for each submitted build is recorded in `docs/BUILD5.md` (and future BUILD*.md files).
 
 ## Already in place
 - Bundle id `com.pathomnemonic.roundsy` (Xcode project, Capacitor config, URL scheme `com.pathomnemonic.roundsy`, which matches the sign-in return link `com.pathomnemonic.roundsy://auth`).
 - Display name Roundsy, 1024 px icon without alpha, splash images, iOS 15 minimum, iPhone and iPad.
 - Export compliance (`ITSAppUsesNonExemptEncryption` false); iPhone portrait only, iPad all four ways; `arm64` device capability (was `armv7`).
 - Privacy manifest for the app (email, display name, user id, gameplay results; no tracking).
-- No outside-payment links on iOS: the tip card is web only, and there is no purchase flow yet.
+- No outside-payment links on iOS: the tip card is web only.
 
 ## One-time setup (needs the active Apple account)
 1. Apple Developer Program active. Register the identifier `com.pathomnemonic.roundsy`.

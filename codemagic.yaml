@@ -1,7 +1,12 @@
-# Codemagic builds the Roundsy iOS app on a cloud Mac (no Mac needed) and sends it to TestFlight / App Store Connect.
-# Modeled on the Dx Dash setup. One-time setup is in docs/IOS_RELEASE.md. This file has NOT been run yet: the Apple
-# Developer account is not active, so expect to fix a small thing or two on the first build and read the log when a step fails.
-# There is deliberately no `triggering:` block, so nothing runs on push; start the workflow by hand in Codemagic.
+# Codemagic cloud builds for Roundsy (iOS and Android).
+#
+# The ios-release workflow builds the iOS app and sends it to TestFlight.
+# There is no triggering block: start the workflow by hand in Codemagic.
+#
+# Build provenance: see docs/BUILD5.md for the source commit, marketing
+# version, and bundle id. The build number comes from Codemagic's
+# $BUILD_NUMBER, written into CURRENT_PROJECT_VERSION at build time.
+# See also docs/IOS_RELEASE.md for one-time setup and workflow details.
 workflows:
   ios-release:
     name: Roundsy iOS (TestFlight)
@@ -25,6 +30,18 @@ workflows:
       - name: Build the web app
         script: |
           npm run build
+      - name: Pro payment stack self check (built bundle)
+        script: |
+          node scripts/check-pro-stack.mjs --dist dist
+      - name: Write build provenance artifact
+        script: |
+          mkdir -p build/meta
+          echo "commit: $CM_COMMIT" > build/meta/build5-provenance.txt
+          echo "build_number: $BUILD_NUMBER" >> build/meta/build5-provenance.txt
+          echo "build_date: $(date -u +%Y-%m-%dT%H:%M:%SZ)" >> build/meta/build5-provenance.txt
+          echo "marketing_version: 1.0" >> build/meta/build5-provenance.txt
+          echo "bundle_id: com.pathomnemonic.roundsy" >> build/meta/build5-provenance.txt
+          cat build/meta/build5-provenance.txt
       - name: Sync the iOS project (the project is committed; this copies the web build in and refreshes the Swift package list)
         script: |
           npx cap sync ios
@@ -56,6 +73,7 @@ workflows:
           xcode-project build-ipa --project "ios/App/App.xcodeproj" --scheme "App"
     artifacts:
       - build/ios/ipa/*.ipa
+      - build/meta/build5-provenance.txt
     publishing:
       app_store_connect:
         auth: integration

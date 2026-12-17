@@ -8,6 +8,7 @@
     "build": "tsc -b && vite build",
     "preview": "vite preview",
     "test": "vitest run",
+    "check-pro-stack": "node scripts/check-pro-stack.mjs",
     "native:sync": "npm run build && cap sync",
     "native:icons": "capacitor-assets generate --ios --android --iconBackgroundColor '#d9432c' --splashBackgroundColor '#100b2e' && node scripts/restore-web-assets.mjs",
     "native:android": "npm run native:sync && cap open android",

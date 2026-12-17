@@ -67,9 +67,26 @@ app says so in the footer and store text. Notifications are optional and off by 
 - **Apple 4.2 (minimum functionality):** reviewers reject thin website wrappers. This app has 23 original games, offline play, haptics, share sheet and a notification option, which is
   a strong case, but not a guarantee.
 - **Medical-content scrutiny:** keep the "not a clinical decision tool" wording in the listing, and have the clinical content reviewed by a specialist before launch (already on the list).
-- **Payments:** none are wired. When pricing is decided, digital subscriptions in the apps must use the stores' in-app purchase; this is separate work.
 - **Android back button and keyboard:** not yet exercised on a device. Plan a pass on a real phone for the back button, keyboard-covered inputs and notches before submitting.
 
 
 ## iOS cloud build
 See `docs/IOS_RELEASE.md` and `codemagic.yaml`: the iOS build and signing run on Codemagic cloud Macs, so the "Mac with Xcode" requirement above is not needed for iOS.
+
+## Pro payment stack
+
+The full Pro payment stack is in source at origin/main. For details, see
+the table in `docs/IOS_RELEASE.md`. In summary:
+
+- **Products:** roundsy_pro_monthly ($0.99/mo) and roundsy_pro_yearly ($9.99/yr, "BEST VALUE")
+- **Purchase flow:** native store plugin (capacitor-plugin-cdv-purchase) on iOS and Android; Stripe Checkout on web
+- **Paywall:** both plans with store prices, restore, manage, per month line for yearly
+- **Trial (two paths):** (1) account trial, 7 days, no card, from the database; (2) store trial, reads a FREE_TRIAL pricing phase from the store offer
+- **Restore purchases:** native store restore and server re-verification on sign in
+- **Entitlement:** decided on the server (verifyPurchase, refreshPro), never the client alone
+- **Archive play:** Pro gated
+- **Streak freezes:** Pro only, 2 per month, no rollover
+- **Server functions (all present and substantial):** roundsy-checkout, roundsy-iap-verify, roundsy-stripe-webhook, with shared roundsy-billing.js and roundsy-storeverify.js
+
+Build provenance and a listing vs. promise audit for each submitted build
+are recorded in `docs/BUILD5.md` (and future BUILD*.md files).
