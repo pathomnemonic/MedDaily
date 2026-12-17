@@ -38,6 +38,8 @@ import { loadOnboarding, shouldShowOnboarding, markOnboardingSeen, shouldShowCoa
 import Onboarding from "./components/Onboarding";
 import { planFreezes } from "./freezes";
 import { archiveDays, resultsForDay } from "./archive";
+import { buildCardModel, buildCardCaption, buildChallengeLink, parseChallengeParams, type ShareCardModel } from "./shareCard";
+import { shareCard } from "./shareCardRenderer";
 import { joinOrCreateRoom, leaveRoom, multiplayerConfigured, rankRoomPlayers, reasonDescription, RoomError, roomsProviderReason, submitRoomScore, watchRoom, type RoomState } from "./rooms";
 import { connectAndSync, googleDriveConfigured, hasDriveConnection, syncIfConnected } from "./googleDrive";
 
@@ -158,6 +160,8 @@ export default function App() {
   const [roomCode,setRoomCode] = useState("");
   const [room,setRoom] = useState<RoomState|null>(null);
   const [roomName,setRoomName] = useState("");
+  const [challengeNotice, setChallengeNotice] = useState<string | null>(null);
+  const [cardModel, setCardModel] = useState<ShareCardModel | null>(null);
   const account = useAccount(player, setPlayer);
   const purchases = usePurchases(account);
   // Returning from web checkout: refresh the Pro state and say what happened.
@@ -225,6 +229,26 @@ const showCoachMark = !showOnboarding && shouldShowCoachMark(onboarding);
   useEffect(()=>{
     const sharedRoom = new URLSearchParams(window.location.search).get("room");
     if (sharedRoom) { setJoinCode(normalizeRoomCode(sharedRoom)); setScreen("friends"); }
+  },[]);
+  useEffect(()=>{
+    const params = new URLSearchParams(window.location.search);
+    // ?room= takes precedence per reconciliation B.
+    if (params.get("room")) return;
+    const challenge = parseChallengeParams(window.location.search);
+    if (challenge) {
+      const game = GAMES.find(g => g.id === challenge.gameId);
+      if (game) {
+        setChallengeNotice("Beat " + challenge.score + "/" + challenge.maxScore + " in " + game.title + "!");
+        // Route to the game's daily: open the home screen with the game available.
+        setScreen("home");
+        openGame(challenge.gameId, false);
+      }
+      // Strip challenge params to avoid re-triggering.
+      params.delete("challenge"); params.delete("score"); params.delete("max");
+      const q = params.toString();
+      window.history.replaceState(null, "", window.location.pathname + (q ? "?" + q : "") + window.location.hash);
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   },[]);
   useEffect(()=>{
     const handler=(event:Event)=>{event.preventDefault();setInstallPrompt(event as InstallPrompt);};
@@ -327,7 +351,22 @@ const showCoachMark = !showOnboarding && shouldShowCoachMark(onboarding);
     const fallback="🟩".repeat(filled)+"⬜".repeat(10-filled)+(perfect?"\n✨ Perfect run":"");
     const archiveDay=partyRun||practice?null:archiveRunDay;
     const where=partyRun?" · Room "+roomCode:practice?" · Free Play":archiveDay?" · Archive "+archiveDay:" · "+date;
-    const text=share?"Roundsy"+where+"\n"+share:"Roundsy · "+gameTitle+where+"\n"+fallback+"\nhttps://pathomnemonic.github.io/MedDaily/"+(partyRun?"?room="+roomCode:"");
+    // Compute post-result streak: for a new daily result use the updated player, otherwise current.
+    const isRecordedDaily = !partyRun && !practice && !archiveDay;
+    const postResultStreak = (() => {
+      if (isRecordedDaily) {
+        // Simulate what the streak will be after this result is recorded.
+        const tempResult = { date: gameDate, game: activeGame!, scope, score, maxScore, perfect, durationSeconds: 0 };
+        const tempPlayer = { ...recordResult(player, tempResult) };
+        return playStreak(tempPlayer, scope);
+      }
+      return streak;
+    })();
+    const challengeLink = buildChallengeLink(activeGame!, score, maxScore);
+    const streakSuffix = postResultStreak > 0 ? "\n🔥 " + postResultStreak + " day streak" : "";
+    const text = share
+      ? "Roundsy" + where + "\n" + share + streakSuffix + "\n" + challengeLink
+      : "Roundsy · " + gameTitle + where + "\n" + fallback + streakSuffix + "\n" + challengeLink + (partyRun ? "&room=" + roomCode : "");
     setLastShare(text);setCopied(false);
     const isNewDaily=!partyRun&&!practice&&!player.results.some(r=>r.date===gameDate&&r.game===activeGame&&r.scope===scope);
     const todayDone=player.results.filter(r=>r.date===gameDate&&r.scope===scope).length;
@@ -335,6 +374,8 @@ const showCoachMark = !showOnboarding && shouldShowCoachMark(onboarding);
     const gain=xpForResult({score,maxScore,perfect,practice:!partyRun&&!isNewDaily,party:partyRun})+chest;
     const before=levelFor(player.xp??0),after=levelFor((player.xp??0)+gain);
     setCompletion({title:gameTitle,score,maxScore,perfect,text,party:partyRun,stars:starsFor(score,maxScore,perfect),gain,chest,levelUp:after.level>before.level?after.title+" · Level "+after.level:null,archiveDay});
+    const modeLabel = partyRun ? "Room " + roomCode : practice ? "Free Play" : archiveDay ? "Archive " + archiveDay : date;
+    setCardModel(buildCardModel({ gameTitle, gameId: activeGame!, score, maxScore, perfect, stars: starsFor(score, maxScore, perfect), streak: postResultStreak, modeLabel, date }));
     sfx(perfect?"perfect":"win");
     if(after.level>before.level)window.setTimeout(()=>sfx("badge"),900);
     if(partyRun){
@@ -359,6 +400,19 @@ const showCoachMark = !showOnboarding && shouldShowCoachMark(onboarding);
     if(!completion)return;
     if(await shareText(completion.text))return;
     try{await navigator.clipboard?.writeText(completion.text);setCopied(true);}catch{setNotice("Copy was blocked by the browser. Select the preview text instead.");}
+  };
+  const shareCardAction = async () => {
+    if (!cardModel) return;
+    const shared = await shareCard(cardModel);
+    if (!shared) {
+      // Ultimate fallback: copy caption to clipboard
+      try {
+        await navigator.clipboard?.writeText(buildCardCaption(cardModel));
+        setCopied(true);
+      } catch {
+        setNotice("Copy was blocked by the browser. Select the preview text instead.");
+      }
+    }
   };
   const updateTheme=(patch:Partial<ThemeSettings>)=>{
     setPlayer(current=>{const next={...current,theme:normalizeTheme({...(current.theme??DEFAULT_THEME),...patch})};savePlayer(next);return next;});
@@ -449,13 +503,14 @@ const showCoachMark = !showOnboarding && shouldShowCoachMark(onboarding);
         <div className="play-heading"><div className="play-badge" aria-hidden="true"><GameArt game={activeGame}/></div><div className="play-heading-text"><span className="eyebrow">{partyRun?"PARTY ROOM · "+roomCode:practice?"FREE PLAY":archiveRunDay?"ARCHIVE · "+archiveRunDay:selectedTitle.toUpperCase()+" · "+date}</span><h1>{title}</h1><p>{GAMES.find(g=>g.id===activeGame)?.description}</p>{(()=>{const g=GAMES.find(x=>x.id===activeGame);return g?<Difficulty level={g.difficulty}/>:null;})()}</div>
           {!partyRun&&!archiveRunDay&&<div className="mode-switch" role="group" aria-label="Game mode"><button className={!practice?"selected":""} onClick={()=>{if(practice)openGame(activeGame,false,room?.seed);}}>Daily</button><button className={practice?"selected":""} onClick={()=>{if(!practice)openGame(activeGame,true,hashSeed(activeGame+"-practice-"+Date.now()));}}>Free Play</button></div>}</div>
         <section className="game-stage" data-game={activeGame}><div className="stage-orbit orbit-one"/><div className="stage-orbit orbit-two"/><StageScene game={activeGame}/><div className="stage-watermark" aria-hidden="true"><GameArt game={activeGame}/></div>
-          <ErrorBoundary label={title} resetKey={activeGame+":"+startAt} onBack={()=>{setActiveGame(null);setPractice(false);}}><Suspense fallback={<div className="game-loading" role="status"><span className="game-loading-art"><GameArt game={activeGame}/></span><b>Loading {title}…</b></div>}><GameBoard key={activeGame+"-"+String(practice)+"-"+String(startAt)} game={activeGame} seed={startAt} specialty={(partyRun||mode==="general"?"general":specialty) as never} practice={practice} onExit={()=>{if(!player.reducedMotion&&activeGame){setWipe({id:activeGame,key:Date.now()});window.setTimeout(()=>setWipe(null),900);}setActiveGame(null);setPractice(false);setArchiveRunDay(null);}} onDone={finishGame}/></Suspense></ErrorBoundary>
+          <ErrorBoundary label={title} resetKey={activeGame+":"+startAt} onBack={()=>{setActiveGame(null);setPractice(false);}}><Suspense fallback={<div className="game-loading" role="status"><span className="game-loading-art"><GameArt game={activeGame}/></span><b>Loading {title}…</b></div>}><GameBoard key={activeGame+"-"+String(practice)+"-"+String(startAt)} game={activeGame} seed={startAt} specialty={(partyRun||mode==="general"?"general":specialty) as never} practice={practice} onExit={()=>{if(!player.reducedMotion&&activeGame){setWipe({id:activeGame,key:Date.now()});window.setTimeout(()=>setWipe(null),900);}setActiveGame(null);setPractice(false);setArchiveRunDay(null);setChallengeNotice(null);}} onDone={finishGame}/></Suspense></ErrorBoundary>
         </section>
         {room&&<RoomScores room={room}/>}
         {lastShare&&<div className="result-share-row"><span>ROUND COMPLETE</span><button className="button button-soft" onClick={()=>{if(navigator.share)void navigator.share({title:"Roundsy result",text:lastShare}).catch(()=>{});else void navigator.clipboard?.writeText(lastShare);}}>Share result ↗</button></div>}
         <div className="under-game"><span>♡ Take a breath between rounds.</span><span>{practice?"Practice runs are not recorded":roomCode?"Your result is shared with this room":"One daily result per game and mode · new puzzles "+nextDailyLabel().text}</span></div>
       </div>:screen==="stats"?<StatsPage player={player} scope={scope} streak={streak} done={doneToday} pro={account.pro} onSeePro={()=>setScreen("pro")}/>:screen==="settings"?<SettingsPage mode={mode} specialty={specialty} setMode={setMode} setSpecialty={setSpecialty} updateTheme={updateTheme} player={player} driveConnected={hasDriveConnection()} updateSetting={updateSetting} exportData={exportData} importData={importData} account={account} purchases={purchases} onOpenPaywall={()=>setScreen("pro")} onDriveSync={async()=>{setNotice("Connecting to Google Drive…");try{const merged=await connectAndSync(player);savePlayer(merged);setPlayer(merged);setNotice("Google Drive sync complete. Your progress is backed up privately.");}catch(e){setNotice((e as Error).message);}}}/>:screen==="friends"?<FriendsPage room={room} roomName={roomName} setRoomName={setRoomName} joinCode={joinCode} setJoinCode={setJoinCode} busy={roomBusy} live={multiplayerConfigured()} games={GAMES} onJoin={joinFriendsRoom} onPlay={(r)=>openGame(r.gameId,true,r.seed,true)} onLeave={closeRoom} />:screen==="archive"?<ArchivePage player={player} scope={scope} pro={account.pro} today={date} onPlay={openArchiveGame} onSeePro={()=>setScreen("pro")}/>:screen==="pro"?<PaywallPage account={account} purchases={purchases} onSignIn={()=>setScreen("settings")}/>:<HomePage player={player} scope={scope} today={date} openGame={openGame} onArchive={()=>setScreen("archive")} showCoachMark={showCoachMark} onDismissCoach={()=>{setOnboarding(markCoachMarkSeen(onboarding));}}/>}
     </main>
+        {challengeNotice && <div className="challenge-notice" role="status"><span>{challengeNotice}</span><button className="button button-quiet" onClick={() => setChallengeNotice(null)}>✕</button></div>}
     {completion&&<div className="complete-overlay" role="dialog" aria-modal="true" aria-label="Round complete" onClick={()=>setCompletion(null)}>
       <div className={"complete-card tone-"+(GAMES.find(g=>g.id===activeGame)?.wash??"lilac")+(completion.perfect?" perfect":"")} onClick={e=>e.stopPropagation()}>
         {!player.reducedMotion&&<div className="confetti" aria-hidden="true">{Array.from({length:26},(_,i)=><i key={i} style={{left:((i*37)%100)+"%",animationDelay:((i%9)*0.12)+"s",background:["#ffd54a","#ff5d9e","#52e3b0","#36bdf5","#a99aff"][i%5]}}/>)}</div>}
@@ -466,12 +521,20 @@ const showCoachMark = !showOnboarding && shouldShowCoachMark(onboarding);
         <p className="complete-sub">{completion.party?"Room "+roomCode+" · send this to your group":practice?"Free Play round finished":completion.archiveDay?"Archive saved · played for "+completion.archiveDay:"Daily saved · next puzzles "+nextDailyLabel().text}</p>
         <div className="complete-xp"><b>+{completion.gain} XP</b>{completion.chest>0&&<span className="chest-pop">🎁 Daily goal reached! +{completion.chest} XP chest</span>}{completion.levelUp&&<span className="level-up">LEVEL UP! {completion.levelUp}</span>}</div>
         <pre className="share-preview">{completion.text.split("\n").filter(l=>!l.startsWith("http")).join("\n")}</pre>
+        {cardModel && <div className="share-card-preview"><img src="" alt="Share card preview" ref={(el) => {
+          if (el && cardModel) {
+            import("./shareCardRenderer").then(({ renderCardImage }) => {
+              renderCardImage(cardModel).then(blob => { if (blob && el) el.src = URL.createObjectURL(blob); });
+            });
+          }
+        }} /></div>}
         <div className="complete-actions">
           {nextUp&&<button className="button button-primary next-up" onClick={()=>completion.archiveDay?openArchiveGame(nextUp.id,completion.archiveDay):openGame(nextUp.id,completion.party?false:practice,undefined,false)}><span className="next-up-art"><GameArt game={nextUp.id}/></span><span><small>NEXT UP</small><b>{nextUp.title}</b></span><i>▶</i></button>}
           <button className="button button-soft" onClick={()=>void shareResult()}>{copied?"✓ Copied!":"Share result ↗"}</button>
+          <button className="button button-soft" onClick={()=>void shareCardAction()}>Share card 🖼</button>
           {!completion.party&&<button className="button button-soft" onClick={()=>openGame(activeGame!,true,hashSeed(activeGame+"-again-"+Date.now()))}>Play again ∞</button>}
           {completion.party&&<button className="button button-soft" onClick={()=>void rematch()}>Rematch ↻</button>}
-          <button className="button button-quiet" onClick={()=>{setCompletion(null);setActiveGame(null);setScreen(completion.party?"friends":completion.archiveDay?"archive":"home");}}>{completion.party?"Back to party":completion.archiveDay?"Back to the archive":"All games"}</button>
+          <button className="button button-quiet" onClick={()=>{setCompletion(null);setCardModel(null);setActiveGame(null);setScreen(completion.party?"friends":completion.archiveDay?"archive":"home");}}>{completion.party?"Back to party":completion.archiveDay?"Back to the archive":"All games"}</button>
           <a className="complete-report" href={reportMailto({game:GAMES.find(g=>g.id===activeGame)?.title??"Roundsy",date,seed:startAt,mode:completion.party?"party":practice?"free play":"daily"})}>Report a problem with this puzzle</a>
         </div>
         <button className="complete-close" aria-label="Close" onClick={()=>setCompletion(null)}>×</button>

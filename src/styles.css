@@ -1362,6 +1362,15 @@ html[data-motion="reduced"] .rumble-wheel-note{animation:none!important}
 .confetti{position:absolute;inset:0;pointer-events:none;overflow:hidden}
 .confetti i{position:absolute;top:-14px;width:9px;height:14px;border-radius:2px;animation:confettiFall 2.4s ease-in forwards}
 @keyframes confettiFall{to{transform:translateY(520px) rotate(540deg);opacity:0}}
+/* --- Package 6: Share card preview --- */
+.share-card-preview{margin:0 0 14px;text-align:center}
+.share-card-preview img{max-width:100%;height:auto;border-radius:16px;border:2px solid rgba(255,255,255,.12);box-shadow:0 6px 24px rgba(0,0,0,.35)}
+
+/* --- Package 6: Challenge notice --- */
+.challenge-notice{position:fixed;top:0;left:0;right:0;z-index:55;display:flex;align-items:center;justify-content:space-between;gap:12px;padding:14px 18px;background:linear-gradient(90deg,#1e1452,#100b2e);border-bottom:2px solid #ffd54a;color:#fff;font:600 14px var(--font-game);animation:challengeIn .35s ease-out}
+@keyframes challengeIn{from{transform:translateY(-100%);opacity:0}to{transform:none;opacity:1}}
+.challenge-notice>span{flex:1}
+.challenge-notice .button{min-width:auto;padding:4px 10px;font-size:14px}
 .room-game{display:flex;align-items:center;gap:16px;margin:14px 0;padding:12px;border-radius:18px;background:rgba(0,0,0,.25)}
 .room-game-art{flex:none;width:130px;padding:6px 8px;border-radius:14px;background:linear-gradient(145deg,hsl(calc(var(--hue) - 10) calc(100% * var(--sat)) 72%),hsl(calc(var(--hue) - 12) calc(52% * var(--sat)) 35%))}
 .room-game h2{margin:2px 0;font:400 24px var(--font-display);color:#fff}.room-game p{margin:0;color:hsl(calc(var(--hue) - 11) calc(70% * var(--sat)) 87%);font-size:13px}
