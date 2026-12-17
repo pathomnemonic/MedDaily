@@ -38,7 +38,7 @@ type Done = (score: number, maxScore: number, perfect: boolean, share?: string, 
 type Specialty = "general" | "internal" | "familymed" | "neurology" | "cardiology" | "emergency" | "criticalcare" | "anesthesia" | "surgery" | "orthopedics" | "urology" | "otolaryngology" | "ophthalmology" | "pediatrics" | "obgyn" | "psychiatry" | "infectious" | "allergy" | "nephrology" | "pulmonology" | "endocrine" | "dermatology" | "rheumatology" | "hemeonc" | "gastro" | "geriatrics" | "radiology" | "anatomy" | "pathology" | "pharmacology" | "biostatistics";
 interface Props { seed: number; onDone: Done; specialty?: Specialty }
 export function GameBoard({ game, seed, onDone, specialty = "general", practice = false, onExit }: Props & { game: GameId; practice?: boolean; onExit?: () => void }) {
-  switch (game) {
+  const inner = (() => { switch (game) {
     case "medle": return <Medle seed={seed} onDone={onDone} onExit={onExit} specialty={specialty} />;
     case "connections": return <Connections seed={seed} onDone={onDone} onExit={onExit} specialty={specialty} />;
     case "diagnosis": return <DoctorDle seed={seed} onDone={onDone} onExit={onExit} />;
@@ -63,7 +63,8 @@ export function GameBoard({ game, seed, onDone, specialty = "general", practice 
     case "bodymap": return <BodyMapBlitz seed={seed} onDone={onDone} />;
     case "mime": return <MimeTime seed={seed} onDone={onDone} />;
     case "lettergrid": return <LetterGridGame seed={seed} onDone={onDone} onExit={onExit} />;
-  }
+  } })();
+  return <div role="region" aria-label="Game">{inner}</div>;
 }
 
 const SPECIALTY_INDEX: Partial<Record<Specialty, Partial<Record<string, number[]>>>> = {

@@ -1,5 +1,6 @@
 import { useState } from "react";
 import { SLIDES } from "../onboarding";
+import { S } from "../strings";
 
 /**
  * Three-screen onboarding carousel shown once for genuinely new players.
@@ -21,7 +22,7 @@ export default function Onboarding({ onDone }: { onDone: () => void }) {
       className="onboarding-overlay"
       role="dialog"
       aria-modal="true"
-      aria-label="Welcome to Roundsy"
+      aria-label={S.onboarding.dialog}
     >
       <div className="onboarding-card">
         <div className="onboarding-slide" key={index}>
@@ -32,7 +33,7 @@ export default function Onboarding({ onDone }: { onDone: () => void }) {
         </div>
 
         {/* Position indicator */}
-        <div className="onboarding-dots" aria-label={"Slide " + (index + 1) + " of " + SLIDES.length}>
+        <div className="onboarding-dots" aria-label={"Slide " + (index + 1) + " of " + SLIDES.length} role="status">
           {SLIDES.map((_, i) => (
             <span
               key={i}
@@ -48,7 +49,7 @@ export default function Onboarding({ onDone }: { onDone: () => void }) {
               className="button button-quiet onboarding-back"
               onClick={() => setIndex(index - 1)}
             >
-              Back
+              {S.onboarding.back}
             </button>
           ) : (
             <span />
@@ -59,20 +60,20 @@ export default function Onboarding({ onDone }: { onDone: () => void }) {
               className="button button-primary onboarding-next"
               onClick={onDone}
             >
-              Get started
+              {S.onboarding.getStarted}
             </button>
           ) : (
             <button
               className="button button-primary onboarding-next"
               onClick={() => setIndex(index + 1)}
             >
-              Next
+              {S.onboarding.next}
             </button>
           )}
         </div>
 
         <button className="onboarding-skip" onClick={onDone}>
-          Skip
+          {S.onboarding.skip}
         </button>
       </div>
     </div>

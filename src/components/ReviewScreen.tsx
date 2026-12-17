@@ -14,6 +14,7 @@ import {
 } from "../review";
 import { diagnosisCases } from "../data";
 import { triviaQuestions } from "../dataArcade";
+import { S } from "../strings";
 
 interface Props {
   player: PlayerData;
@@ -97,15 +98,11 @@ export default function ReviewScreen({ player, pro, today, onUpdatePlayer, onSee
   // --- Empty states ---
   if (queue.length === 0) {
     return (
-      <div className="review-page page-enter">
+      <div className="review-page page-enter" role="region" aria-label={S.review.eyebrow}>
         <div className="friends-hero">
-          <span className="eyebrow">REVIEW</span>
-          <h1>Nothing to review yet.</h1>
-          <p>
-            When you miss a question in DoctorDle or Trivia Rumble, it lands here
-            for spaced review. Keep playing and missed questions will appear
-            automatically.
-          </p>
+          <span className="eyebrow">{S.review.eyebrow}</span>
+          <h1>{S.review.emptyTitle}</h1>
+          <p>{S.review.emptyBody}</p>
         </div>
       </div>
     );
@@ -115,10 +112,10 @@ export default function ReviewScreen({ player, pro, today, onUpdatePlayer, onSee
     // Items exist but none due today (and no session in progress).
     const nextDue = [...queue].sort((a, b) => (a.due < b.due ? -1 : a.due > b.due ? 1 : 0))[0];
     return (
-      <div className="review-page page-enter">
+      <div className="review-page page-enter" role="region" aria-label={S.review.eyebrow}>
         <div className="friends-hero">
-          <span className="eyebrow">REVIEW</span>
-          <h1>All caught up!</h1>
+          <span className="eyebrow">{S.review.eyebrow}</span>
+          <h1>{S.review.caughtUpTitle}</h1>
           <p>
             {queue.length} {queue.length === 1 ? "question" : "questions"} in your queue, but
             none are due yet.{nextDue ? " Next review: " + nextDue.due + "." : ""}
@@ -130,21 +127,21 @@ export default function ReviewScreen({ player, pro, today, onUpdatePlayer, onSee
 
   if (!isPro && remainingToday(served, today, false) <= 0 && phase === "question" && currentIndex >= sessionList.length) {
     return (
-      <div className="review-page page-enter">
+      <div className="review-page page-enter" role="region" aria-label={S.review.eyebrow}>
         <div className="friends-hero">
-          <span className="eyebrow">REVIEW</span>
-          <h1>Daily limit reached.</h1>
+          <span className="eyebrow">{S.review.eyebrow}</span>
+          <h1>{S.review.limitTitle}</h1>
           <p>
             You reviewed {usedToday} of {FREE_DAILY_LIMIT} free reviews today.
             Upgrade to Pro for unlimited reviews.
           </p>
         </div>
         <section className="settings-card archive-lock">
-          <span className="eyebrow">ROUNDSY PRO</span>
-          <h2>Unlimited reviews with Pro</h2>
-          <p>Free players get 5 reviews a day. Pro removes the limit so you can review everything that is due.</p>
+          <span className="eyebrow">{S.review.proEyebrow}</span>
+          <h2>{S.review.proTitle}</h2>
+          <p>{S.review.proBody}</p>
           <button className="button button-primary" onClick={onSeePro}>
-            See Roundsy Pro
+            {S.review.seeProButton}
           </button>
         </section>
       </div>
@@ -154,10 +151,10 @@ export default function ReviewScreen({ player, pro, today, onUpdatePlayer, onSee
   // No more items in this session (walked past the end of the snapshot).
   if (phase === "question" && (!nextEntry || !nextItem)) {
     return (
-      <div className="review-page page-enter">
+      <div className="review-page page-enter" role="region" aria-label={S.review.eyebrow}>
         <div className="friends-hero">
-          <span className="eyebrow">REVIEW</span>
-          <h1>Session complete!</h1>
+          <span className="eyebrow">{S.review.eyebrow}</span>
+          <h1>{S.review.sessionTitle}</h1>
           <p>
             You reviewed {sessionCount} {sessionCount === 1 ? "question" : "questions"} this session.
             {!isPro && " " + usedToday + " of " + FREE_DAILY_LIMIT + " free reviews used today."}
@@ -210,21 +207,21 @@ export default function ReviewScreen({ player, pro, today, onUpdatePlayer, onSee
   // During reveal, show the pinned item; during question, show the next item.
   if (!showEntry || !showItem) {
     return (
-      <div className="review-page page-enter">
+      <div className="review-page page-enter" role="region" aria-label={S.review.eyebrow}>
         <div className="friends-hero">
-          <span className="eyebrow">REVIEW</span>
-          <h1>Session complete!</h1>
+          <span className="eyebrow">{S.review.eyebrow}</span>
+          <h1>{S.review.sessionTitle}</h1>
         </div>
       </div>
     );
   }
 
   return (
-    <div className="review-page page-enter">
+    <div className="review-page page-enter" role="region" aria-label={S.review.eyebrow}>
       <div className="friends-hero">
-        <span className="eyebrow">REVIEW</span>
-        <h1>Spaced review</h1>
-        <p>
+        <span className="eyebrow">{S.review.eyebrow}</span>
+        <h1>{S.review.spacedReview}</h1>
+        <p aria-live="polite">
           {sessionList.length - currentIndex} of {sessionList.length} remaining
           {!isPro && " · " + usedToday + " of " + FREE_DAILY_LIMIT + " used today"}
         </p>
@@ -233,7 +230,7 @@ export default function ReviewScreen({ player, pro, today, onUpdatePlayer, onSee
       <section className="settings-card review-card">
         {showItem.type === "diagnosis" && (
           <div className="review-question">
-            <span className="eyebrow">DIAGNOSIS REVIEW</span>
+            <span className="eyebrow">{S.review.diagnosisEyebrow}</span>
             <div className="clue-stack review-clues">
               {showItem.clues.map((clue, i) => (
                 <div className="clue-card" key={i}>
@@ -256,16 +253,16 @@ export default function ReviewScreen({ player, pro, today, onUpdatePlayer, onSee
               </div>
             )}
             {phase === "revealed" && (
-              <div className="review-reveal">
+              <div className="review-reveal" aria-live="assertive">
                 <p className={wasCorrect ? "review-correct" : "review-wrong"}>
                   {wasCorrect
-                    ? "✓ Correct!"
+                    ? S.review.correct
                     : "✗ You chose " + String(activePicked) + ". The answer was " + showItem.answer + "."}
                 </p>
                 <p className="review-explanation">{showItem.explanation}</p>
                 <p className="source-note">Source: {showItem.source}</p>
                 <button className="button button-primary" onClick={handleNext}>
-                  Next ▶
+                  {S.review.nextButton}
                 </button>
               </div>
             )}
@@ -274,7 +271,7 @@ export default function ReviewScreen({ player, pro, today, onUpdatePlayer, onSee
 
         {showItem.type === "trivia" && (
           <div className="review-question">
-            <span className="eyebrow">TRIVIA REVIEW</span>
+            <span className="eyebrow">{S.review.triviaEyebrow}</span>
             <h3>{showItem.question}</h3>
             {phase === "question" && (
               <div className="review-options">
@@ -290,15 +287,15 @@ export default function ReviewScreen({ player, pro, today, onUpdatePlayer, onSee
               </div>
             )}
             {phase === "revealed" && (
-              <div className="review-reveal">
+              <div className="review-reveal" aria-live="assertive">
                 <p className={wasCorrect ? "review-correct" : "review-wrong"}>
                   {wasCorrect
-                    ? "✓ Correct!"
+                    ? S.review.correct
                     : "✗ You chose " + showItem.options[activePicked as number] + ". The answer was " + showItem.options[showItem.answer] + "."}
                 </p>
                 <p className="review-explanation">{showItem.explanation}</p>
                 <button className="button button-primary" onClick={handleNext}>
-                  Next ▶
+                  {S.review.nextButton}
                 </button>
               </div>
             )}
