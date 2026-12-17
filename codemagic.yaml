@@ -27,6 +27,35 @@ workflows:
         script: |
           npm install
           npm test
+      - name: Verify Rooms build variables
+        script: |
+          echo "Checking Rooms build variables (names and presence only)..."
+          PASS=true
+          if [ -z "$VITE_SUPABASE_URL" ]; then
+            echo "FAIL: VITE_SUPABASE_URL is empty or not set"
+            PASS=false
+          else
+            echo "PASS: VITE_SUPABASE_URL is set"
+          fi
+          if [ -z "$VITE_SUPABASE_ANON_KEY" ]; then
+            echo "FAIL: VITE_SUPABASE_ANON_KEY is empty or not set"
+            PASS=false
+          else
+            echo "PASS: VITE_SUPABASE_ANON_KEY is set"
+          fi
+          if [ "$VITE_ROOMS_PROVIDER" != "supabase" ]; then
+            echo "FAIL: VITE_ROOMS_PROVIDER is not set to the required value"
+            PASS=false
+          else
+            echo "PASS: VITE_ROOMS_PROVIDER is set correctly"
+          fi
+          if [ "$PASS" = false ]; then
+            echo ""
+            echo "One or more Rooms variables are missing or wrong in the roundsy_build group."
+            echo "The build cannot continue without a correctly configured Rooms backend."
+            exit 1
+          fi
+          echo "All Rooms build variables verified."
       - name: Build the web app
         script: |
           npm run build
@@ -94,6 +123,35 @@ workflows:
       - name: Install dependencies
         script: |
           npm install
+      - name: Verify Rooms build variables
+        script: |
+          echo "Checking Rooms build variables (names and presence only)..."
+          PASS=true
+          if [ -z "$VITE_SUPABASE_URL" ]; then
+            echo "FAIL: VITE_SUPABASE_URL is empty or not set"
+            PASS=false
+          else
+            echo "PASS: VITE_SUPABASE_URL is set"
+          fi
+          if [ -z "$VITE_SUPABASE_ANON_KEY" ]; then
+            echo "FAIL: VITE_SUPABASE_ANON_KEY is empty or not set"
+            PASS=false
+          else
+            echo "PASS: VITE_SUPABASE_ANON_KEY is set"
+          fi
+          if [ "$VITE_ROOMS_PROVIDER" != "supabase" ]; then
+            echo "FAIL: VITE_ROOMS_PROVIDER is not set to the required value"
+            PASS=false
+          else
+            echo "PASS: VITE_ROOMS_PROVIDER is set correctly"
+          fi
+          if [ "$PASS" = false ]; then
+            echo ""
+            echo "One or more Rooms variables are missing or wrong in the roundsy_build group."
+            echo "The build cannot continue without a correctly configured Rooms backend."
+            exit 1
+          fi
+          echo "All Rooms build variables verified."
       - name: Build the web app
         script: |
           npm run build

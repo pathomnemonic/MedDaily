@@ -1,4 +1,4 @@
-> **Status:** production party rooms run on the shared Supabase project (see `docs/SUPABASE_API_CONTRACT.md`). Firebase is **not configured in production** and is not an automatic fallback: with no Firebase variables the build uses Supabase when its variables are set, and otherwise rooms work offline only (same puzzle from the code, no live scoreboard). The Firebase steps below apply only if you deliberately switch back.
+> **Status:** production party rooms use the Supabase backend when three build variables are set: `VITE_ROOMS_PROVIDER` must be exactly `"supabase"`, and `VITE_SUPABASE_URL` and `VITE_SUPABASE_ANON_KEY` must be non empty. The Codemagic build checks these variables before the web build step and fails with a clear message if any are missing or wrong. When the Supabase path is not selected the build falls back to Firebase, and if Firebase is also unconfigured, rooms work offline only (same puzzle from the code, no live scoreboard). When live rooms are unavailable the Friends page shows a plain notice instead of degrading silently. A debug only startup log in development builds prints which backend was selected and why.
 
 # Multiplayer room setup
 

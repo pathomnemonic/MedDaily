@@ -7,17 +7,85 @@ export { RoomError };
 export type { RoomInfo, RoomPlayer, RoomState } from "./roomTypes";
 export { rankRoomPlayers } from "./roomRank";
 
+// ---------------------------------------------------------------------------
+// Provider selection — pure function, exported for unit testing
+// ---------------------------------------------------------------------------
+
+export type RoomsProviderResult = {
+  provider: "supabase" | "firebase";
+  reason: string;
+};
+
+/**
+ * Pure, so it is unit tested. Decides which Rooms backend a build should use
+ * based on the three relevant environment values, and returns a machine
+ * readable reason that the UI and the startup diagnostic can display.
+ */
+export function selectRoomsProvider(
+  roomsProviderVar: string | undefined,
+  supabaseUrl: string | undefined,
+  supabaseAnonKey: string | undefined,
+): RoomsProviderResult {
+  if (roomsProviderVar !== "supabase") {
+    if (!roomsProviderVar) {
+      return { provider: "firebase", reason: "provider_variable_missing" };
+    }
+    return { provider: "firebase", reason: "provider_not_supabase" };
+  }
+  if (!supabaseUrl) {
+    return { provider: "firebase", reason: "supabase_url_missing" };
+  }
+  if (!supabaseAnonKey) {
+    return { provider: "firebase", reason: "supabase_key_missing" };
+  }
+  return { provider: "supabase", reason: "supabase_selected" };
+}
+
+// ---------------------------------------------------------------------------
+// Descriptions keyed by reason — used by the startup log and the UI
+// ---------------------------------------------------------------------------
+
+const REASON_DESCRIPTIONS: Record<string, string> = {
+  supabase_selected: "Rooms backend: Supabase (all variables present)",
+  provider_variable_missing: "Rooms backend: Firebase (VITE_ROOMS_PROVIDER is not set)",
+  provider_not_supabase: "Rooms backend: Firebase (VITE_ROOMS_PROVIDER is not \"supabase\")",
+  supabase_url_missing: "Rooms backend: Firebase (VITE_SUPABASE_URL is missing)",
+  supabase_key_missing: "Rooms backend: Firebase (VITE_SUPABASE_ANON_KEY is missing)",
+};
+
+export function reasonDescription(reason: string): string {
+  return REASON_DESCRIPTIONS[reason] ?? "Rooms backend: unknown (" + reason + ")";
+}
+
+// ---------------------------------------------------------------------------
+// Module scope selection — behaviour for every working configuration unchanged
+// ---------------------------------------------------------------------------
+
 const env = import.meta.env;
-const supabaseReady = Boolean(env.VITE_SUPABASE_URL && env.VITE_SUPABASE_ANON_KEY);
+
+const selection = selectRoomsProvider(
+  env.VITE_ROOMS_PROVIDER,
+  env.VITE_SUPABASE_URL,
+  env.VITE_SUPABASE_ANON_KEY,
+);
 
 /** Rooms stay on Firebase unless VITE_ROOMS_PROVIDER=supabase and the Supabase variables are present. */
-export const roomsProvider: "firebase" | "supabase" = env.VITE_ROOMS_PROVIDER === "supabase" && supabaseReady ? "supabase" : "firebase";
+export const roomsProvider: "firebase" | "supabase" = selection.provider;
+
+/** Machine readable reason for the current provider selection. */
+export const roomsProviderReason: string = selection.reason;
+
+// Debug only startup diagnostic — never fires in production builds
+if (import.meta.env.DEV) {
+  // eslint-disable-next-line no-console
+  console.log("[Rooms]", reasonDescription(selection.reason));
+}
 
 const backend: RoomsBackend = roomsProvider === "supabase"
   ? makeSupabaseRooms({
-      configured: true,
-      getClient: getSupabase
-    })
+    configured: true,
+    getClient: getSupabase
+  })
   : makeFirebaseRooms();
 
 /** Firebase loads only when a room is used, so its library is out of the startup bundle. */

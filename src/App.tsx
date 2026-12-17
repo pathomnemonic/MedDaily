@@ -35,7 +35,7 @@ import type { AccountController } from "./useAccount";
 import { completedToday, loadPlayer, playStreak, recordResult, savePlayer, type PlayerData } from "./storage";
 import { planFreezes } from "./freezes";
 import { archiveDays, resultsForDay } from "./archive";
-import { joinOrCreateRoom, leaveRoom, multiplayerConfigured, rankRoomPlayers, RoomError, submitRoomScore, watchRoom, type RoomState } from "./rooms";
+import { joinOrCreateRoom, leaveRoom, multiplayerConfigured, rankRoomPlayers, reasonDescription, RoomError, roomsProviderReason, submitRoomScore, watchRoom, type RoomState } from "./rooms";
 import { connectAndSync, googleDriveConfigured, hasDriveConnection, syncIfConnected } from "./googleDrive";
 
 type Mode = "general" | "specialty";
@@ -542,6 +542,7 @@ function FriendsPage({room,roomName,setRoomName,joinCode,setJoinCode,busy,live,g
   const meta=room?games.find(g=>g.id===room.gameId):undefined;
   const invite=room?location.origin+location.pathname+"?room="+room.code:"";
   return <div className="friends-page"><div className="friends-hero"><span className="eyebrow">PARTY ROOMS</span><h1>Same code, same game.</h1><p>Everyone who types the same code plays the same game and the same puzzle. No sign-up, no host. Pick any six letters or numbers, tell your friends, and compare results.</p></div>
+    {!live&&!room&&<div className="rooms-unavailable-notice"><p>Live rooms are not available in this build. You can still play the same puzzle by sharing a room code and comparing results by message.</p><p className="rooms-unavailable-reason">{reasonDescription(roomsProviderReason)}</p></div>}
     {room&&meta?<div className="room-card"><div className="room-code-head"><div><span className="eyebrow">ROOM CODE</span><strong>{room.code}</strong></div><div className="share-actions"><button className="button button-soft" onClick={()=>{void navigator.clipboard?.writeText(invite);setCopied(true);}}>{copied?"✓ Link copied":"Copy invite link"}</button></div></div>
       <div className="room-game"><div className="room-game-art"><GameArt game={meta.id}/></div><div><span className="eyebrow">THIS ROOM PLAYS</span><h2>{meta.title}</h2><p>{meta.description}</p><Difficulty level={meta.difficulty}/></div></div>
       <div className="room-players">{room.players.map((p,i)=><div key={p.uid} className="room-player"><span className="player-number">{i+1}</span><b>{p.name}</b><span>{p.finished?"Finished":"Waiting to play"}</span>{p.perfect&&<i>✦</i>}</div>)}</div>
