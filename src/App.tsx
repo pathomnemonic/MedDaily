@@ -33,6 +33,7 @@ import PaywallPage from "./Paywall";
 import { usePurchases, type PurchasesController } from "./usePurchases";
 import type { AccountController } from "./useAccount";
 import { completedToday, loadPlayer, playStreak, recordResult, savePlayer, type PlayerData } from "./storage";
+import { freezesLeft } from "./freezes";
 import { planFreezes } from "./freezes";
 import { archiveDays, resultsForDay } from "./archive";
 import { joinOrCreateRoom, leaveRoom, multiplayerConfigured, rankRoomPlayers, reasonDescription, RoomError, roomsProviderReason, submitRoomScore, watchRoom, type RoomState } from "./rooms";
@@ -167,8 +168,8 @@ export default function App() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   },[]);
   /** Keep the daily reminders in step with what the player has done: skip days already played, mention the streak. */
-  useEffect(()=>{ if(!isNative()) return; void refreshReminders({playedDays:new Set(player.results.map(r=>r.date)),streak:playStreak(player)}).catch(()=>undefined); // eslint-disable-next-line react-hooks/exhaustive-deps
-  },[player.results.length]);
+  useEffect(()=>{ if(!isNative()) return; void refreshReminders({playedDays:new Set(player.results.map(r=>r.date)),streak:playStreak(player),completedTodayCount:completedToday(player),listedGameCount:LISTED_GAME_IDS.length,pro:account.pro===true,freezesLeft:account.pro===true?freezesLeft(player.frozenDays??[],dailyDateKey()):0}).catch(()=>undefined); // eslint-disable-next-line react-hooks/exhaustive-deps
+  },[player.results.length,account.pro]);
   useEffect(()=>{ if(account.displayName) setRoomName(cur=>cur||account.displayName); },[account.displayName]);
   const [joinCode,setJoinCode] = useState("");
   const [roomBusy,setRoomBusy] = useState(false);
@@ -635,7 +636,7 @@ function SettingsPage({mode,specialty,setMode,setSpecialty,updateTheme,player,dr
   return <div className="settings-page"><span className="eyebrow">MAKE IT YOURS</span><h1>Preferences & backup</h1>
     <AccountCard account={account}/>
     <ProCard account={account} purchases={purchases} onOpenPaywall={onOpenPaywall}/>
-    <ReminderCard context={{playedDays:new Set(player.results.map(r=>r.date)),streak:playStreak(player)}}/>
+    <ReminderCard context={{playedDays:new Set(player.results.map(r=>r.date)),streak:playStreak(player),completedTodayCount:completedToday(player),listedGameCount:LISTED_GAME_IDS.length,pro:account.pro===true,freezesLeft:account.pro===true?freezesLeft(player.frozenDays??[],dailyDateKey()):0}}/>
     {SPECIALTY_TRACKS_VISIBLE&&<section className="settings-card"><h2>Daily track</h2><p>Everyone on the same track gets the same daily puzzles. Open Arcade is the broad mix; pick a specialty to play your own field's dailies.</p>
       <div className="mode-tabs"><button className={mode==="general"?"active":""} onClick={()=>setMode("general")}>Open Arcade</button><button className={mode==="specialty"?"active":""} onClick={()=>setMode("specialty")}>Specialties</button></div>
       {mode==="specialty"&&<div className="specialty-picker"><div className="specialty-chips">{SPECIALTIES.map(sp=><button key={sp.id} onClick={()=>setSpecialty(sp.id)} className={specialty===sp.id?"selected":""}><span>{sp.icon}</span>{sp.short}</button>)}</div><div className="specialty-selected"><b>{SPECIALTIES.find(sp=>sp.id===specialty)?.name}</b><span>{SPECIALTIES.find(sp=>sp.id===specialty)?.blurb}</span></div></div>}
