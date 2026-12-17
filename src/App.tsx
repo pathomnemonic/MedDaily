@@ -34,6 +34,8 @@ import { usePurchases, type PurchasesController } from "./usePurchases";
 import type { AccountController } from "./useAccount";
 import { completedToday, loadPlayer, playStreak, recordResult, savePlayer, type PlayerData } from "./storage";
 import { freezesLeft } from "./freezes";
+import { loadOnboarding, shouldShowOnboarding, markOnboardingSeen, shouldShowCoachMark, markCoachMarkSeen, type OnboardingState } from "./onboarding";
+import Onboarding from "./components/Onboarding";
 import { planFreezes } from "./freezes";
 import { archiveDays, resultsForDay } from "./archive";
 import { joinOrCreateRoom, leaveRoom, multiplayerConfigured, rankRoomPlayers, reasonDescription, RoomError, roomsProviderReason, submitRoomScore, watchRoom, type RoomState } from "./rooms";
@@ -178,6 +180,20 @@ export default function App() {
   const [wipe,setWipe] = useState<{id:GameId;key:number}|null>(null);
   const [completion,setCompletion] = useState<{title:string;score:number;maxScore:number;perfect:boolean;text:string;party:boolean;stars:number;gain:number;levelUp:string|null;chest:number;archiveDay:string|null}|null>(null);
   const [splash,setSplash] = useState(()=>{try{return sessionStorage.getItem("meddaily:splash")!=="1";}catch{return true;}});
+const [onboarding, setOnboarding] = useState<OnboardingState>(() => {
+  const stored = loadOnboarding();
+  const p = loadPlayer();
+  const hasResults = p.results.length > 0;
+  // Decision A: silently mark existing players as seen so they are never interrupted.
+  if (!stored.seen && hasResults) {
+    const marked = markOnboardingSeen(stored);
+    // Also mark coach as seen — existing players skip both.
+    return markCoachMarkSeen(marked);
+  }
+  return stored;
+});
+const showOnboarding = !splash && shouldShowOnboarding(onboarding, player.results.length > 0);
+const showCoachMark = !showOnboarding && shouldShowCoachMark(onboarding);
   const [copied,setCopied] = useState(false);
 
   // The daily key follows the clock: refresh it while the app stays open so a session that crosses midnight UTC never keeps yesterday's date
@@ -438,7 +454,7 @@ export default function App() {
         {room&&<RoomScores room={room}/>}
         {lastShare&&<div className="result-share-row"><span>ROUND COMPLETE</span><button className="button button-soft" onClick={()=>{if(navigator.share)void navigator.share({title:"Roundsy result",text:lastShare}).catch(()=>{});else void navigator.clipboard?.writeText(lastShare);}}>Share result ↗</button></div>}
         <div className="under-game"><span>♡ Take a breath between rounds.</span><span>{practice?"Practice runs are not recorded":roomCode?"Your result is shared with this room":"One daily result per game and mode · new puzzles "+nextDailyLabel().text}</span></div>
-      </div>:screen==="stats"?<StatsPage player={player} scope={scope} streak={streak} done={doneToday}/>:screen==="settings"?<SettingsPage mode={mode} specialty={specialty} setMode={setMode} setSpecialty={setSpecialty} updateTheme={updateTheme} player={player} driveConnected={hasDriveConnection()} updateSetting={updateSetting} exportData={exportData} importData={importData} account={account} purchases={purchases} onOpenPaywall={()=>setScreen("pro")} onDriveSync={async()=>{setNotice("Connecting to Google Drive…");try{const merged=await connectAndSync(player);savePlayer(merged);setPlayer(merged);setNotice("Google Drive sync complete. Your progress is backed up privately.");}catch(e){setNotice((e as Error).message);}}}/>:screen==="friends"?<FriendsPage room={room} roomName={roomName} setRoomName={setRoomName} joinCode={joinCode} setJoinCode={setJoinCode} busy={roomBusy} live={multiplayerConfigured()} games={GAMES} onJoin={joinFriendsRoom} onPlay={(r)=>openGame(r.gameId,true,r.seed,true)} onLeave={closeRoom} />:screen==="archive"?<ArchivePage player={player} scope={scope} pro={account.pro} today={date} onPlay={openArchiveGame} onSeePro={()=>setScreen("pro")}/>:screen==="pro"?<PaywallPage account={account} purchases={purchases} onSignIn={()=>setScreen("settings")}/>:<HomePage player={player} scope={scope} today={date} openGame={openGame} onArchive={()=>setScreen("archive")}/>}
+      </div>:screen==="stats"?<StatsPage player={player} scope={scope} streak={streak} done={doneToday}/>:screen==="settings"?<SettingsPage mode={mode} specialty={specialty} setMode={setMode} setSpecialty={setSpecialty} updateTheme={updateTheme} player={player} driveConnected={hasDriveConnection()} updateSetting={updateSetting} exportData={exportData} importData={importData} account={account} purchases={purchases} onOpenPaywall={()=>setScreen("pro")} onDriveSync={async()=>{setNotice("Connecting to Google Drive…");try{const merged=await connectAndSync(player);savePlayer(merged);setPlayer(merged);setNotice("Google Drive sync complete. Your progress is backed up privately.");}catch(e){setNotice((e as Error).message);}}}/>:screen==="friends"?<FriendsPage room={room} roomName={roomName} setRoomName={setRoomName} joinCode={joinCode} setJoinCode={setJoinCode} busy={roomBusy} live={multiplayerConfigured()} games={GAMES} onJoin={joinFriendsRoom} onPlay={(r)=>openGame(r.gameId,true,r.seed,true)} onLeave={closeRoom} />:screen==="archive"?<ArchivePage player={player} scope={scope} pro={account.pro} today={date} onPlay={openArchiveGame} onSeePro={()=>setScreen("pro")}/>:screen==="pro"?<PaywallPage account={account} purchases={purchases} onSignIn={()=>setScreen("settings")}/>:<HomePage player={player} scope={scope} today={date} openGame={openGame} onArchive={()=>setScreen("archive")} showCoachMark={showCoachMark} onDismissCoach={()=>{setOnboarding(markCoachMarkSeen(onboarding));}}/>}
     </main>
     {completion&&<div className="complete-overlay" role="dialog" aria-modal="true" aria-label="Round complete" onClick={()=>setCompletion(null)}>
       <div className={"complete-card tone-"+(GAMES.find(g=>g.id===activeGame)?.wash??"lilac")+(completion.perfect?" perfect":"")} onClick={e=>e.stopPropagation()}>
@@ -463,12 +479,14 @@ export default function App() {
     </div>}
     {wipe&&<div key={wipe.key} className={"game-wipe tone-"+(GAMES.find(g=>g.id===wipe.id)?.wash??"lilac")} aria-hidden="true"><div className="game-wipe-art"><GameArt game={wipe.id}/></div><b>{GAMES.find(g=>g.id===wipe.id)?.title}</b></div>}
     {splash&&<Splash onStart={()=>{try{sessionStorage.setItem("meddaily:splash","1");}catch{/* ignore */}sfx("start");setSplash(false);}}/>}
+{showOnboarding&&<Onboarding onDone={()=>{setOnboarding(markOnboardingSeen(onboarding));}}/>}
     <footer className="site-footer"><div><span className="footer-mark">✳</span><b>roundsy.</b><span>PRESS START · FIND YOUR NEXT FAVORITE</span></div><p>For education only · Not a clinical decision tool · Verify care decisions against current guidance.</p><span className="version">v{APP_VERSION} · Local-first · <a href="https://pathomnemonic.github.io/StudyBible/privacy.html" target="_blank" rel="noopener noreferrer">Privacy policy</a> · <a href={import.meta.env.BASE_URL+"terms.html"} target="_blank" rel="noopener noreferrer">Terms</a> · <a href={import.meta.env.BASE_URL+"help.html"} target="_blank" rel="noopener noreferrer">Help</a></span></footer>
   </div>;
 }
 
-function HomePage({player,scope,today,openGame,onArchive}:{player:PlayerData;scope:string;today:string;openGame:(id:GameId,practice?:boolean)=>void;onArchive:()=>void}){
-  const featuredId=featuredToday(today);
+function HomePage({player,scope,today,openGame:rawOpenGame,onArchive,showCoachMark,onDismissCoach}:{player:PlayerData;scope:string;today:string;openGame:(id:GameId,practice?:boolean)=>void;onArchive:()=>void;showCoachMark?:boolean;onDismissCoach?:()=>void}){
+  const openGame=(id:GameId,practice?:boolean)=>{if(showCoachMark&&onDismissCoach)onDismissCoach();rawOpenGame(id,practice);};
+const featuredId=featuredToday(today);
   const ordered=[...LISTED.filter(g=>g.id===featuredId),...LISTED.filter(g=>g.id!==featuredId)];
   const surprise=()=>{
     const left=LISTED.filter(g=>!player.results.some(r=>r.date===today&&r.game===g.id&&r.scope===scope));
@@ -494,7 +512,8 @@ function HomePage({player,scope,today,openGame,onArchive}:{player:PlayerData;sco
             <div className="game-card-footer"><span>⏱ {game.time}</span><Difficulty level={game.difficulty}/><span className="card-play">PLAY ▶</span></div>
           </button>
           <button className="card-free" onClick={()=>openGame(game.id,true)} aria-label={"Free Play "+game.title} title="Free Play: unlimited, not recorded">∞</button>
-        </div>;
+        {spotlight&&showCoachMark&&<button className="coach-mark" onClick={()=>{if(onDismissCoach)onDismissCoach();openGame(game.id,false);}} aria-label="Tap to start today's round">Tap to start today's round</button>}
+            </div>;
       })}
       <div className="game-card-wrap"><button className="game-card surprise-card" onClick={surprise} aria-label="Surprise me with a random game"><div className="game-cover"><Icon name="dice" size={64}/></div><div className="game-card-body"><span className="game-category">Can't decide?</span><h3>Surprise me</h3><span className="game-subtitle">A random game you haven't cleared</span></div><div className="game-card-footer"><span>🎲 random</span><span className="card-play">GO ▶</span></div></button></div>
     </div>

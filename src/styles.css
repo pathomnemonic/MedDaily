@@ -1535,6 +1535,30 @@ button,.button{transition:transform .1s,filter .15s,box-shadow .15s}
 @keyframes startPulse{50%{transform:scale(1.07)}}
 .splash-hint{margin-top:10px;color:hsl(calc(var(--hue) - 11) calc(63% * var(--sat)) 83%);font:600 12px var(--font-game)}
 [data-motion="reduced"] .splash-rays,[data-motion="reduced"] .splash-floaters span,[data-motion="reduced"] .splash-start,[data-motion="reduced"] .splash-logo b{animation:none}
+/* ===== Package 4: Onboarding overlay & coach mark ===== */
+.onboarding-overlay{position:fixed;inset:0;z-index:100;display:grid;place-items:center;background:radial-gradient(circle at 50% 38%,hsl(calc(var(--hue) - 1) calc(67% * var(--sat)) 52%) 0%,hsl(calc(var(--hue) - 7) calc(67% * var(--sat)) 26%) 45%,hsl(calc(var(--hue) - 12) calc(71% * var(--sat)) 11%) 100%);animation:overlayIn .4s ease-out;outline:none}
+.onboarding-card{position:relative;display:grid;justify-items:center;gap:18px;padding:36px 28px 28px;max-width:380px;width:90vw;border-radius:24px;background:rgba(0,0,0,.32);border:2px solid rgba(255,255,255,.12);text-align:center}
+.onboarding-slide{display:grid;justify-items:center;gap:14px;animation:onboardSlideIn .35s ease-out}
+@keyframes onboardSlideIn{from{opacity:0;transform:translateX(32px)}to{opacity:1;transform:none}}
+.onboarding-icon{font-size:56px;line-height:1}
+.onboarding-line{margin:0;color:#fff;font:400 clamp(22px,5.5vw,30px)/1.3 var(--font-display)}
+.onboarding-dots{display:flex;gap:8px;justify-content:center}
+.onboarding-dot{width:10px;height:10px;border-radius:50%;background:rgba(255,255,255,.3);transition:background .25s}
+.onboarding-dot.active{background:#ffd54a}
+.onboarding-controls{display:flex;justify-content:space-between;align-items:center;width:100%;gap:12px}
+.onboarding-controls>span{min-width:72px}
+.onboarding-back{min-width:72px}
+.onboarding-next{min-width:120px}
+.onboarding-skip{margin-top:4px;padding:6px 16px;background:none;border:none;color:hsl(calc(var(--hue) - 11) calc(63% * var(--sat)) 83%);font:600 13px var(--font-game);letter-spacing:1px;cursor:pointer;text-transform:uppercase;opacity:.8;transition:opacity .2s}
+.onboarding-skip:hover,.onboarding-skip:focus-visible{opacity:1}
+
+.coach-mark{position:absolute;inset:auto 0 -6px 0;margin:0 auto;z-index:50;width:max-content;max-width:90%;padding:10px 20px;border-radius:12px;background:linear-gradient(180deg,#ffe27a,#ffb82e);color:#3b2200;font:400 clamp(14px,3.8vw,18px) var(--font-display);letter-spacing:.5px;cursor:pointer;box-shadow:0 6px 0 #a86a00,0 10px 24px rgba(0,0,0,.35);border:3px solid #fff;animation:coachPulse 1.6s ease-in-out infinite;transform:translateY(100%)}
+@keyframes coachPulse{0%,100%{transform:translateY(100%) scale(1)}50%{transform:translateY(100%) scale(1.05)}}
+.game-card-wrap{position:relative}
+
+[data-motion="reduced"] .onboarding-overlay{animation:none}
+[data-motion="reduced"] .onboarding-slide{animation:none}
+[data-motion="reduced"] .coach-mark{animation:none}
 
 .hud-level{display:flex;align-items:center;gap:10px;padding:6px 14px 6px 8px;border-radius:16px;background:rgba(0,0,0,.28);border:2px solid rgba(255,255,255,.14)}
 .hud-level>div{display:grid;gap:3px;min-width:150px}.hud-level b{font:400 16px var(--font-display);color:#fff}
